@@ -33,7 +33,7 @@
     <section class="hero section-shell">
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> Plugin Moodle · Código abierto GPLv3+</p>
-        <h1>Destaca la nota que importa. <em>Sin otro PDF.</em></h1>
+        <h1>Destaca la nota que importa. <em>Sin otro PDF. Con privacidad y transparencia.</em></h1>
         <p class="hero-lede">List Grades convierte una calificación relevante de un gradebook extenso en una publicación clara, actualizada y preparada para cada estudiante.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="https://marketplace.moodle.com/plugins/mod_listgrades">Obtener en Moodle Marketplace <span>↗</span></a>
@@ -43,6 +43,7 @@
       </div>
       <div class="hero-visual" aria-label="Vista previa de estadísticas de calificaciones">
         <div class="orb orb-blue"></div><div class="orb orb-teal"></div>
+        <a class="privacy-star" href="#privacy"><span aria-hidden="true">★</span><strong>Privacidad reforzada.</strong><span>Cumple R.D. 855/2026 de España</span></a>
         <div class="window-card">
           <div class="window-bar"><span></span><span></span><span></span><b>Examen ordinario · Estadísticas</b><i>•••</i></div>
           <img src="../assets/pix/grade-distribution-boxplot-histogram.png" alt="Boxplot e histograma de una calificación con la posición del estudiante marcada mediante su foto" width="1426" height="1039">
@@ -67,6 +68,8 @@
           <p class="lead">Cuando un curso acumula tareas, cuestionarios, categorías y cálculos, una nota importante puede quedar enterrada entre demasiados ítems.</p>
           <p>El flujo tradicional suele terminar en una exportación, un PDF y una nueva copia que hay que revisar y volver a publicar. List Grades sustituye ese listado estático por una actividad Moodle conectada al libro de calificaciones.</p>
           <p>El docente selecciona exactamente qué nota quiere comunicar. El estudiante recibe una vista enfocada, con el formato y el contexto que la institución haya decidido.</p>
+          <p>La comunicación debe equilibrar transparencia y privacidad: según el contexto, puede necesitarse una difusión controlada a la clase o una comunicación individual confidencial. Por ejemplo, el <a href="https://www.boe.es/eli/es/rd/2026/10/21/855/con">Estatuto del Estudiantado Universitario de España</a> establece que cada estudiante solo conozca su propia calificación y permite publicar resultados agregados anonimizados, sujetos a condiciones de privacidad.</p>
+          <p>Además, el profesorado debe organizar la revisión de los exámenes y dejar constancia del proceso. List Grades reúne solicitudes, turnos, respuestas y comentarios en un historial privado y trazable para cada estudiante.</p>
         </div>
         <div class="comparison" aria-label="Comparación del flujo tradicional y List Grades">
           <div class="comparison-row comparison-old"><span>Antes</span><strong>Exportar</strong><i>→</i><strong>Maquetar PDF</strong><i>→</i><strong>Publicar copia</strong></div>
@@ -113,10 +116,18 @@
         </div>
         <ol class="review-steps">
           <li><strong>Define la fecha</strong><span>Activa la revisión y establece la fecha de revisión de la actividad.</span></li>
-          <li><strong>Solicita la revisión</strong><span>El estudiante solicita la revisión y puede cancelarla antes de la fecha prevista.</span></li>
+          <li><strong>Solicita la revisión</strong><span>El estudiante solicita o cancela la revisión directamente, o reserva un turno mediante una Consulta vinculada.</span></li>
           <li><strong>Registra el resultado</strong><span>Después de la fecha, el estudiante marca las opciones que correspondan y puede añadir un comentario.</span></li>
           <li><strong>Da seguimiento</strong><span>El profesorado gestiona las solicitudes, comenta y puede permitir otra respuesta.</span></li>
         </ol>
+        <div class="review-choice">
+          <div class="review-choice-intro"><span class="review-choice-icon"><img src="../assets/pix/moodle-choice-icon.svg" alt="" width="32" height="32"></span><p class="eyebrow">Integración opcional · Consulta de Moodle</p><h3>Organiza los turnos de revisión con Consulta.</h3><p>Ofrece las horas de revisión como opciones de una actividad Consulta y vincúlala a List Grades en el mismo curso. La actividad Consulta gestiona las opciones y los límites de plazas que configures; List Grades hace el seguimiento de la revisión.</p></div>
+          <div class="review-choice-details">
+            <div><strong>Reserva y cancelación</strong><p>La primera respuesta del estudiante en Consulta crea una solicitud de revisión. Al eliminar todas sus respuestas se cancela; cambiar de turno no cancela la solicitud.</p></div>
+            <div><strong>Reservas ya existentes</strong><p>Al vincular la Consulta se sincronizan sus respuestas. Las solicitudes pendientes sin respuesta se cancelan y las revisiones completadas se conservan.</p></div>
+            <div><strong>Historial conservado</strong><p>Las solicitudes y cancelaciones se registran en el historial del estudiante, indicando su origen en Consulta. Los cambios posteriores se registran antes de la fecha de revisión: configura en consecuencia la disponibilidad de la Consulta.</p></div>
+          </div>
+        </div>
         <div class="review-evidence"><strong>Un registro con contexto</strong><p>Cada respuesta conserva las opciones marcadas, los comentarios, la fecha y hora y una instantánea de las calificaciones publicadas en ese momento. La administración puede adaptar las opciones y utilizar filtros de Moodle para textos multilingües.</p></div>
         <div class="review-gallery">
           <figure><a href="../assets/pix/review-student-history.png"><img src="../assets/pix/review-student-history.png" alt="Historial y formulario de revisión del estudiante, con opciones marcadas, comentario y calificación publicada" width="825" height="685" loading="lazy"></a><figcaption><strong>Vista del estudiante</strong><span>Registra la revisión y consulta la conversación en el mismo lugar.</span></figcaption></figure>

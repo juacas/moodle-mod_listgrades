@@ -25,13 +25,14 @@
     <section class="hero section-shell">
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> Moodle plugin · Open source GPLv3+</p>
-        <h1>Highlight the grade that matters. <em>Without another PDF.</em></h1>
+        <h1>Highlight the grade that matters. <em>Without another PDF. With privacy and transparency.</em></h1>
         <p class="hero-lede">List Grades turns a relevant result from a crowded gradebook into a clear, current publication prepared for every student.</p>
         <div class="hero-actions"><a class="button button-primary" href="https://marketplace.moodle.com/plugins/mod_listgrades">Get it on Moodle Marketplace <span>↗</span></a><a class="button button-quiet" href="#problem">Discover the approach <span>↓</span></a></div>
         <div class="compatibility"><span>Moodle 4.0+</span><span>Individual publishing</span><span>Optional statistics</span></div>
       </div>
       <div class="hero-visual" aria-label="Grade statistics preview">
         <div class="orb orb-blue"></div><div class="orb orb-teal"></div>
+        <a class="privacy-star" href="#privacy"><span aria-hidden="true">★</span><strong>Enhanced privacy.</strong><span>Complies with Spain's Royal Decree 855/2026</span></a>
         <div class="window-card"><div class="window-bar"><span></span><span></span><span></span><b>Final exam · Statistics</b><i>•••</i></div><img src="assets/pix/grade-distribution-boxplot-histogram.png" alt="A grade boxplot and histogram with the student's position marked by their profile picture" width="1426" height="1039"><div class="floating-note"><strong>One relevant grade</strong><small>shown in context</small></div></div>
       </div>
     </section>
@@ -41,7 +42,7 @@
     <section class="problem section-shell section-block" id="problem">
       <div class="section-heading"><p class="eyebrow">From a static list to a live publication</p><h2>The gradebook can be busy.<br><em>Communication does not have to be.</em></h2></div>
       <div class="problem-layout">
-        <div class="problem-copy"><p class="lead">When a course accumulates assignments, quizzes, categories and calculations, an important result can disappear among too many items.</p><p>The traditional workflow often ends with an export, a PDF and another copy to check and republish. List Grades replaces that static list with a Moodle activity connected to the gradebook.</p><p>The teacher selects exactly which result to communicate. The student receives a focused view in the format and context chosen by the institution.</p></div>
+        <div class="problem-copy"><p class="lead">When a course accumulates assignments, quizzes, categories and calculations, an important result can disappear among too many items.</p><p>The traditional workflow often ends with an export, a PDF and another copy to check and republish. List Grades replaces that static list with a Moodle activity connected to the gradebook.</p><p>The teacher selects exactly which result to communicate. The student receives a focused view in the format and context chosen by the institution.</p><p>Grade communication must balance transparency and privacy: depending on the context, institutions may need controlled class-wide publication or confidential individual communication. For example, Spain's <a href="https://www.boe.es/eli/es/rd/2026/10/21/855/con">University Student Statute</a> requires each student to see only their own grade and permits anonymised aggregate results subject to privacy conditions.</p><p>Teachers also need to organise exam reviews and document what happened. List Grades brings requests, appointments, responses and comments together in a private, traceable history for each student.</p></div>
         <div class="comparison" aria-label="Traditional workflow compared with List Grades"><div class="comparison-row comparison-old"><span>Before</span><strong>Export</strong><i>→</i><strong>Format PDF</strong><i>→</i><strong>Publish copy</strong></div><div class="comparison-row comparison-new"><span>Now</span><strong>Select item</strong><i>→</i><strong>Choose view</strong><i>→</i><strong>Publish in Moodle</strong></div><small>The grade remains connected to its source: the course gradebook.</small></div>
       </div>
     </section>
@@ -64,10 +65,18 @@
         </div>
         <ol class="review-steps">
           <li><strong>Set the date</strong><span>Enable reviews and choose a review date for the activity.</span></li>
-          <li><strong>Request a review</strong><span>Students request a review and can cancel it before the scheduled date.</span></li>
+          <li><strong>Request a review</strong><span>Students request or cancel a review directly, or reserve a slot through a linked Choice activity.</span></li>
           <li><strong>Record the outcome</strong><span>After the date, students select the statements that apply and may add a comment.</span></li>
           <li><strong>Follow up</strong><span>Teachers manage requests, respond and can allow another student response.</span></li>
         </ol>
+        <div class="review-choice">
+          <div class="review-choice-intro"><span class="review-choice-icon"><img src="assets/pix/moodle-choice-icon.svg" alt="" width="32" height="32"></span><p class="eyebrow">Optional integration · Moodle Choice</p><h3>Organise review slots with Choice.</h3><p>Offer review times as options in a Choice activity, then link it to List Grades in the same course. The Choice activity handles the options and any configured capacity limits; List Grades follows the review process.</p></div>
+          <div class="review-choice-details">
+            <div><strong>Book and cancel</strong><p>A student's first Choice answer creates a review request. Removing all their answers cancels it; changing a slot does not cancel the request.</p></div>
+            <div><strong>Bring existing bookings along</strong><p>When the Choice is linked, existing answers are synchronised. Pending requests without an answer are cancelled, while completed reviews are kept.</p></div>
+            <div><strong>Keep the history</strong><p>Requests and cancellations are recorded in the student's review history, identifying their Choice origin. Later Choice changes are registered before the review date, so set its availability accordingly.</p></div>
+          </div>
+        </div>
         <div class="review-evidence"><strong>A record with context</strong><p>Each response keeps its selected statements, comments, timestamp and a snapshot of the grades published at that moment. Administrators can tailor the response options and use Moodle text filters for multilingual wording.</p></div>
         <div class="review-gallery">
           <figure><a href="assets/pix/review-student-history.png"><img src="assets/pix/review-student-history.png" alt="Student review history and response form, showing selected statements, a comment and the published grade" width="825" height="685" loading="lazy"></a><figcaption><strong>Student view</strong><span>Record the review and see the conversation in one place.</span></figcaption></figure>

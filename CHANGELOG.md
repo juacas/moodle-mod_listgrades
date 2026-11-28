@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.2.1 (2026-11-28)
+
+Changes since [v1.2.0](https://github.com/juacas/moodle-mod_listgrades/tree/v1.2.0).
+
+### Added
+
+- Optional Choice integration for review reservations, including synchronisation of existing answers and Choice-sourced requests and cancellations.
+- Activity Rescheduler integration for publication and review dates.
+- A bilingual website explanation of review appointment booking with Choice.
+
+### Improved
+
+- Keep review requests, cancellations, comments and grade snapshots in a persistent student history, with the actor and Choice source recorded when available.
+- Display the review date separately from the optional review workflow.
+- Make review histories collapsible on the teacher management page and show the latest review date and status in a single sortable column.
+- Use the installed Moodle version's generated PHPUnit configuration.
+
+### Fixed
+
+- Keep the review management table test compatible with the accessible sorting labels in Moodle 4.5.
+- Prevent Choice names from being exposed in student histories and privacy exports when the activity is not visible to that student.
+
 ## v1.2.0 (2026-11-27)
 
 Changes since [v1.1.3](https://github.com/juacas/moodle-mod_listgrades/tree/v1.1.3).
