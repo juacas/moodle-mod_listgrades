@@ -1,19 +1,14 @@
-# List Grades v1.2.0
+# List Grades v1.2.1
 
-## A documented grade review process
+## Review appointments with Moodle Choice
 
-- Enable an optional review process and set a review date for each activity.
-- Students can request or cancel a review before the scheduled date.
-- After the review date, students can record what took place, select the statements that apply and add a comment.
-- Teachers can manage requests, add comments and allow a student to submit another response.
+- Organise review appointments using a Choice activity in the same course, with the available slots and capacity limits configured in Choice.
+- Students can request a review by choosing a slot and cancel it by removing their answers. Existing Choice responses are synchronised when the activities are linked.
+- Review histories identify requests and cancellations made through Choice, while preserving earlier conversations and completed reviews.
 
-## A private history with context
+## A clearer review workflow
 
-- Each student has a separate review history with a clear conversation between the student and the teacher.
-- Each response records its selected statements, comments and timestamp alongside the grades published at the time.
-- Administrators can customise response options and use Moodle text filters to provide multilingual wording.
-
-## Explore the workflow
-
-- The project website now illustrates the student and teacher review experience in English and Spanish.
-- The release has been checked with Moodle 4.5 and 5.3.
+- Teachers can expand each student's review history when needed and follow the latest status and its date in the review management table.
+- The review date can be displayed with the published grades, independently of the review workflow.
+- When Activity Rescheduler is available, publication dates and the review date can be managed from the course timeline.
+- The English and Spanish project website now explains how to organise review appointments with Choice.

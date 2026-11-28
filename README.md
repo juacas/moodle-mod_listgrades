@@ -98,7 +98,7 @@ When Activity Rescheduler (`local_reschedule`) is installed, teachers can edit t
 
 ## Compatibility
 
-This plugin is compatible with Moodle version 4.0 and above.
+The plugin requires Moodle 4.1 or later. The Moodle CI matrix covers Moodle 4.5 and 5.3.
 
 ## Support and Feedback
 
