@@ -113,6 +113,15 @@ img { max-width: 100%; }
 .review-steps strong, .review-steps span { display: block; }
 .review-steps strong { margin-bottom: 7px; font-size: 17px; }
 .review-steps span { color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
+.review-choice { display: grid; grid-template-columns: .9fr 1.1fr; gap: 36px; margin: 0 0 22px; padding: 30px; border: 1px solid #bdd7f3; border-radius: 16px; background: #fff; box-shadow: 0 16px 40px rgba(8,20,38,.06); }
+.review-choice-icon { display: grid; width: 56px; height: 56px; margin-bottom: 18px; place-items: center; border-radius: 14px; background: #fff0e4; }
+.review-choice-icon img { display: block; width: 32px; height: 32px; }
+.review-choice-intro .eyebrow { margin-bottom: 10px; }
+.review-choice-intro h3 { margin: 0 0 12px; color: var(--blue-deep); font-size: 24px; line-height: 1.2; }
+.review-choice-intro > p:last-child, .review-choice-details p { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
+.review-choice-details { display: grid; gap: 14px; }
+.review-choice-details > div { padding-left: 16px; border-left: 3px solid #bdd7f3; }
+.review-choice-details strong { display: block; margin-bottom: 3px; }
 .review-evidence { display: flex; align-items: baseline; gap: 24px; padding: 19px 24px; border-left: 4px solid var(--teal); border-radius: 4px 12px 12px 4px; background: #d9f1ed; }
 .review-evidence strong { flex: 0 0 180px; color: #075f57; }
 .review-evidence p { margin: 0; color: #214d4a; font-size: 15px; }
@@ -210,6 +219,7 @@ img { max-width: 100%; }
   .publication-grid { grid-template-columns: 1fr; }
   .reviews-intro { grid-template-columns: 1fr; gap: 20px; }
   .review-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-choice { grid-template-columns: 1fr; gap: 24px; }
   .tall-shot { max-height: 720px; }
   .install-card { grid-template-columns: 1fr; }
 }
@@ -230,6 +240,7 @@ img { max-width: 100%; }
   .feature-grid { grid-template-columns: 1fr; }
   .review-steps, .review-gallery { grid-template-columns: 1fr; }
   .review-evidence { display: block; }
+  .review-choice { padding: 24px; }
   .review-evidence p { margin-top: 6px; }
   .publication-card .card-copy, .privacy-panel { padding: 25px; }
   .install { padding-top: 10px; padding-bottom: 90px; }
