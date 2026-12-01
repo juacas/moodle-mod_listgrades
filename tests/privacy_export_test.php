@@ -55,10 +55,19 @@ final class privacy_export_test extends \core_privacy\tests\provider_testcase {
                 'userid' => $student->id,
                 'actorid' => $teacher->id,
                 'action' => $action,
-                'comment' => listgrades_serialize_choice_review_source((int) $choice->cmid, 'Private choice'),
+                'comment' => ($action === 'cancelled' ? 'reviewlate:' : '') .
+                    listgrades_serialize_choice_review_source((int) $choice->cmid, 'Private choice'),
                 'timecreated' => time(),
             ]);
         }
+        $DB->insert_record('listgrades_review', (object) [
+            'listgradesid' => $activity->id,
+            'userid' => $student->id,
+            'actorid' => $student->id,
+            'action' => 'commented',
+            'comment' => 'reviewlate: a student comment',
+            'timecreated' => time(),
+        ]);
 
         $this->setUser($student);
         $writer = \core_privacy\local\request\writer::with_context($context);
@@ -68,6 +77,10 @@ final class privacy_export_test extends \core_privacy\tests\provider_testcase {
         $data = $writer->get_data([get_string('reviewsection', 'listgrades')]);
         $this->assertNull($data->actions[0]['comment']);
         $this->assertNull($data->actions[1]['comment']);
+        $this->assertFalse($data->actions[0]['late']);
+        $this->assertTrue($data->actions[1]['late']);
+        $this->assertSame('reviewlate: a student comment', $data->actions[2]['comment']);
+        $this->assertFalse($data->actions[2]['late']);
 
         \core_privacy\local\request\writer::reset();
         $this->setUser($teacher);
@@ -78,5 +91,6 @@ final class privacy_export_test extends \core_privacy\tests\provider_testcase {
         $data = $writer->get_data([get_string('reviewsection', 'listgrades')]);
         $this->assertSame(get_string('modulename', 'choice') . ': Private choice', $data->actions[0]['comment']);
         $this->assertSame(get_string('modulename', 'choice') . ': Private choice', $data->actions[1]['comment']);
+        $this->assertTrue($data->actions[1]['late']);
     }
 }

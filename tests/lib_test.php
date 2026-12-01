@@ -40,6 +40,139 @@ namespace mod_listgrades;
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class lib_test extends \advanced_testcase {
     /**
+     * Choice availability uses Choice's own opening and closing dates.
+     */
+    public function test_review_choice_availability(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $choice = $this->getDataGenerator()->create_module('choice', [
+            'course' => $course->id, 'timeopen' => 0, 'timeclose' => 0, 'allowupdate' => 1,
+        ]);
+        $choicecm = get_fast_modinfo($course)->get_cm($choice->cmid);
+        $this->assertNull(listgrades_get_review_choice_availability($choicecm));
+        $closed = time() - DAYSECS;
+        $DB->set_field('choice', 'timeclose', $closed, ['id' => $choice->id]);
+        $this->assertSame(
+            get_string('reviewchoiceclosed', 'listgrades', userdate($closed)),
+            listgrades_get_review_choice_availability($choicecm)
+        );
+        $opens = time() + DAYSECS;
+        $DB->set_field('choice', 'timeopen', $opens, ['id' => $choice->id]);
+        $this->assertSame(
+            get_string('reviewchoicenotopen', 'listgrades', userdate($opens)),
+            listgrades_get_review_choice_availability($choicecm)
+        );
+    }
+
+    /**
+     * A missing or deleting choice falls back to direct requests, but a hidden one remains linked.
+     */
+    public function test_review_choice_lookup_after_deletion(): void {
+        global $CFG, $DB;
+
+        require_once($CFG->dirroot . '/course/lib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $activity = $this->getDataGenerator()->create_module('listgrades', ['course' => $course->id]);
+        $choice = $this->getDataGenerator()->create_module('choice', ['course' => $course->id]);
+        $instance = $DB->get_record('listgrades', ['id' => $activity->id], '*', MUST_EXIST);
+        $this->assertNull(listgrades_get_review_choice($instance));
+        $instance->reviewchoicecmid = $choice->cmid;
+        $this->assertEquals($choice->cmid, listgrades_get_review_choice($instance)->id);
+        $this->assertArrayHasKey($choice->id, listgrades_get_course_review_choices((int) $course->id));
+
+        set_coursemodule_visible($choice->cmid, 0);
+        $this->assertEquals($choice->cmid, listgrades_get_review_choice($instance)->id);
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $choice->cmid]);
+        $this->assertNull(listgrades_get_review_choice($instance));
+        $this->assertArrayNotHasKey($choice->id, listgrades_get_course_review_choices((int) $course->id));
+        $DB->set_field('course_modules', 'deletioninprogress', 0, ['id' => $choice->cmid]);
+        if (
+            class_exists(\core_courseformat\formatactions::class) &&
+                method_exists(\core_courseformat\formatactions::cm($course->id), 'delete')
+        ) {
+            \core_courseformat\formatactions::cm($course->id)->delete($choice->cmid);
+        } else {
+            course_delete_module($choice->cmid);
+        }
+        $this->assertNull(listgrades_get_review_choice($instance));
+        $this->assertArrayNotHasKey($choice->id, listgrades_get_course_review_choices((int) $course->id));
+        $instance->reviewchoicecmid = $activity->cmid;
+        $this->assertNull(listgrades_get_review_choice($instance));
+    }
+
+    /**
+     * A generated booking choice is linked and its final limit counts enrolled students, not teachers.
+     */
+    public function test_create_review_choice(): void {
+        global $DB, $PAGE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('reviewprocess', 1, 'listgrades');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->getDataGenerator()->create_and_enrol($course, 'student', null, 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $date = time() + DAYSECS;
+        $activity = $this->getDataGenerator()->create_module('listgrades', [
+            'course' => $course->id, 'name' => 'Final exam', 'reviewenabled' => 1, 'reviewdate' => $date,
+        ]);
+        $context = \context_module::instance($activity->cmid);
+        $PAGE->set_context($context);
+        $data = $DB->get_record('listgrades', ['id' => $activity->id], '*', MUST_EXIST);
+        $data->instance = $activity->id;
+        $data->coursemodule = $activity->cmid;
+        $data->revision = 1;
+        $data->items = array_keys((array) unserialize_array($data->items));
+        $data->signature = ['format' => $data->footerformat, 'text' => $data->footer, 'itemid' => 0];
+        $data->reviewusechoice = 1;
+        $data->createreviewchoice = 1;
+        listgrades_update_instance($data, new \stdClass());
+        $cmid = $DB->get_field('listgrades', 'reviewchoicecmid', ['id' => $activity->id], MUST_EXIST);
+        $cm = get_coursemodule_from_id('choice', $cmid, $course->id, false, MUST_EXIST);
+        $originalcm = get_coursemodule_from_id('listgrades', $activity->cmid, $course->id, false, MUST_EXIST);
+        $choice = $DB->get_record('choice', ['id' => $cm->instance], '*', MUST_EXIST);
+        $this->assertEquals($originalcm->section, $cm->section);
+        $this->assertEquals($cmid, $DB->get_field('listgrades', 'reviewchoicecmid', ['id' => $activity->id]));
+        $this->assertSame(get_string('reviewchoicename', 'listgrades', 'Final exam'), $choice->name);
+        $this->assertEquals($date, $choice->timeclose);
+        $this->assertEquals(1, $choice->limitanswers);
+        $this->assertEquals(1, $choice->showavailable);
+        $this->assertEquals(CHOICE_SHOWRESULTS_ALWAYS, $choice->showresults);
+        $this->assertEquals(CHOICE_PUBLISH_ANONYMOUS, $choice->publish);
+        $options = array_values($DB->get_records('choice_options', ['choiceid' => $choice->id], 'id ASC'));
+        $this->assertCount(5, $options);
+        $this->assertEquals([3, 3, 3, 3, 2], array_column($options, 'maxanswers'));
+        $this->assertSame(get_string(
+            'reviewchoicefrom',
+            'listgrades',
+            userdate($date + 2 * HOURSECS, get_string('strftimetime', 'langconfig'))
+        ), $options[4]->text);
+        $this->assertStringContainsString('Final exam', $choice->intro);
+        $this->assertStringContainsString(
+            \html_writer::link(new \moodle_url('/mod/listgrades/view.php', ['id' => $activity->cmid]), 'Final exam'),
+            $choice->intro
+        );
+        $this->assertStringContainsString(
+            \html_writer::link(
+                new \moodle_url('/grade/report/user/index.php', ['id' => $course->id]),
+                get_string('reviewchoicegradebook', 'listgrades')
+            ),
+            $choice->intro
+        );
+        $choice->maxanswers = array_column($options, 'maxanswers', 'id');
+        choice_user_submit_response($options[0]->id, $choice, $student->id, $course, $cm);
+        $states = listgrades_get_review_states((int) $activity->id);
+        $this->assertTrue($states[$student->id]['active']);
+    }
+
+    /**
      * Render history using the activity renderer.
      *
      * @param array $messages Review history entries.
@@ -112,6 +245,60 @@ final class lib_test extends \advanced_testcase {
      */
     public function test_activity_chooser_purpose(): void {
         $this->assertSame(MOD_PURPOSE_ADMINISTRATION, listgrades_supports(FEATURE_MOD_PURPOSE));
+    }
+
+    /**
+     * Own grades remain available without a group and statistics use the course group mode.
+     */
+    public function test_grade_and_statistics_cohorts_with_groups(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $generator->create_and_enrol($course, 'student');
+        }
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $students[0]->id]);
+        $othergroup = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $othergroup->id, 'userid' => $students[1]->id]);
+        $instance = $generator->create_module('listgrades', ['course' => $course->id]);
+        $item = new \grade_item();
+        $item->courseid = $course->id;
+        $item->itemtype = 'manual';
+        $item->itemname = 'Exam';
+        $item->gradetype = GRADE_TYPE_VALUE;
+        $item->grademin = 0;
+        $item->grademax = 100;
+        $item->insert();
+        $item->update_final_grade($students[2]->id, 13, 'gradebook');
+
+        $this->setUser($students[2]);
+        $PAGE->set_course($course);
+        $context = \context_module::instance($instance->cmid);
+        $PAGE->set_context($context);
+        $report = new \grade_report_listing($course->id, null, $context);
+        $report->load_users();
+        $this->assertArrayNotHasKey($students[2]->id, $report->get_users());
+        $report = new \grade_report_listing($course->id, null, $context);
+        $report->clear_group_filter();
+        $report->load_users();
+        $report->load_final_grades();
+        $userids = array_keys($report->get_users());
+        $this->assertArrayHasKey($students[2]->id, $report->get_users());
+        $this->assertEquals(13, $report->get_grades()[$students[2]->id][$item->id]->finalgrade);
+        $this->assertEquals(13, listgrades_get_user_grades($course->id, $students[2]->id)[$item->id]->finalgrade);
+        $this->assertEqualsCanonicalizing(
+            [$students[0]->id],
+            listgrades_get_statistics_user_ids($userids, SEPARATEGROUPS, $group->id, false)
+        );
+        $this->assertSame([], listgrades_get_statistics_user_ids($userids, SEPARATEGROUPS, null, false));
+        $this->assertEqualsCanonicalizing($userids, listgrades_get_statistics_user_ids($userids, SEPARATEGROUPS, null, true));
+        $this->assertEqualsCanonicalizing($userids, listgrades_get_statistics_user_ids($userids, VISIBLEGROUPS, $group->id, false));
+        $this->assertEqualsCanonicalizing($userids, listgrades_get_statistics_user_ids($userids, NOGROUPS, null, false));
     }
 
     /**
@@ -296,6 +483,35 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Lateness is stored at the action time and survives later deadline changes.
+     */
+    public function test_review_action_lateness_is_immutable(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $deadline = time() - HOURSECS;
+        $activity = $this->getDataGenerator()->create_module('listgrades', [
+            'course' => $course->id, 'reviewdate' => $deadline,
+        ]);
+        $student = $this->getDataGenerator()->create_user();
+        $context = \context_module::instance($activity->cmid);
+        $instance = $DB->get_record('listgrades', ['id' => $activity->id], '*', MUST_EXIST);
+        listgrades_record_review_action($instance, $context, $student->id, $student->id, 'requested', $deadline);
+        $state = listgrades_get_review_states((int) $activity->id, (int) $student->id)[$student->id];
+        $this->assertTrue($state['lastlate']);
+        $this->assertStringContainsString(
+            get_string('reviewrequested', 'listgrades') . ' (' . get_string('reviewoutofperiod', 'listgrades') . ')',
+            $this->render_review_history($state['history'], $context)
+        );
+        $DB->set_field('listgrades', 'reviewdate', time() + DAYSECS, ['id' => $activity->id]);
+        $state = listgrades_get_review_states((int) $activity->id, (int) $student->id)[$student->id];
+        $this->assertTrue($state['lastlate']);
+        $this->assertTrue(listgrades_review_action_is_late($state['history'][0]['comment']));
+    }
+
+    /**
      * Review statements support multiple selections and reject unexpected values.
      */
     public function test_review_response_statements(): void {
@@ -303,6 +519,7 @@ final class lib_test extends \advanced_testcase {
         $options = array_keys(listgrades_review_response_options());
         $this->assertSame('', listgrades_serialize_review_message([], ''));
         $output = listgrades_serialize_review_message([$options[0], $options[2], $options[3]], 'My comment');
+        $this->assertSame(3, substr_count($output, '✓ '));
         $this->assertStringContainsString(get_string('reviewseen', 'listgrades'), $output);
         $this->assertStringContainsString(get_string('reviewcopyavailable', 'listgrades'), $output);
         $this->assertStringContainsString(get_string('reviewobservations', 'listgrades'), $output);
@@ -576,9 +793,33 @@ final class lib_test extends \advanced_testcase {
         ));
         $this->setAdminUser();
         $this->assertCount(3, $DB->get_records('listgrades_review', ['listgradesid' => $activity->id]));
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $cm->id]);
+        $otheranswers = $DB->get_records('choice_answers', ['choiceid' => $choice->id, 'userid' => $other->id]);
+        choice_delete_responses(array_keys($otheranswers), $choice, $cm, $course);
+        listgrades_sync_choice_reservations($activity, \context_module::instance($activity->cmid));
+        $states = listgrades_get_review_states($activity->id);
+        $this->assertTrue($states[$other->id]['active']);
+        $this->assertCount(3, $DB->get_records('listgrades_review', ['listgradesid' => $activity->id]));
+        $DB->set_field('course_modules', 'deletioninprogress', 0, ['id' => $cm->id]);
         $DB->set_field('listgrades', 'reviewdate', time() - 1, ['id' => $activity->id]);
         choice_user_submit_response([$options[0]], $choice, $student->id, $course, $cm);
-        $this->assertCount(3, $DB->get_records('listgrades_review', ['listgradesid' => $activity->id]));
+        $states = listgrades_get_review_states($activity->id);
+        $this->assertTrue($states[$student->id]['active']);
+        $this->assertTrue($states[$student->id]['lastlate']);
+        $this->assertStringContainsString(
+            get_string('reviewrequested', 'listgrades') . ' (' . get_string('reviewoutofperiod', 'listgrades') . ')',
+            $this->render_review_history($states[$student->id]['history'], \context_module::instance($activity->cmid))
+        );
+        $answers = $DB->get_records('choice_answers', ['choiceid' => $choice->id, 'userid' => $student->id]);
+        choice_delete_responses(array_keys($answers), $choice, $cm, $course);
+        $states = listgrades_get_review_states($activity->id);
+        $this->assertFalse($states[$student->id]['active']);
+        $this->assertTrue($states[$student->id]['lastlate']);
+        $this->assertStringContainsString(
+            get_string('reviewoutcomecancelled', 'listgrades') . ' (' . get_string('reviewoutofperiod', 'listgrades') . ')',
+            $this->render_review_history($states[$student->id]['history'], \context_module::instance($activity->cmid))
+        );
+        $this->assertCount(5, $DB->get_records('listgrades_review', ['listgradesid' => $activity->id]));
     }
 
     /**

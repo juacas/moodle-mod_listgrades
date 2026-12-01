@@ -12,6 +12,18 @@ Feature: Configure listgrades appearance
       | activity       | name       | intro      | course | idnumber |
       | listgrades     | PageName1  | PageDesc1  | C1     | PAGE1    |
 
+  @javascript
+  Scenario: Show one badge for each selected grade item
+    Given I am on the "PageName1" "listgrades activity editing" page logged in as admin
+    Then I should see "1" node occurrences of type "button" in the ".listgrades-tree-selector-badges" "css_element"
+    When I click on ".listgrades-tree-selector-item-row input[name^='feedbackitems']" "css_element"
+    Then I should see "1" node occurrences of type "button" in the ".listgrades-tree-selector-badges" "css_element"
+    And I should see "Feedback" in the ".listgrades-tree-selector-badges" "css_element"
+    When I click on ".listgrades-tree-selector-item-row input[name^='gradeitems']" "css_element"
+    Then I should see "1" node occurrences of type "button" in the ".listgrades-tree-selector-badges" "css_element"
+    When I click on ".listgrades-tree-selector-item-row input[name^='feedbackitems']" "css_element"
+    Then I should see "0" node occurrences of type "button" in the ".listgrades-tree-selector-badges" "css_element"
+
   Scenario Outline: Always display the description inside listgrades
     Given I am on the "PageName1" "listgrades activity editing" page logged in as admin
     And I expand all fieldsets

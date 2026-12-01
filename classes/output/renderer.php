@@ -73,6 +73,12 @@ class renderer extends \plugin_renderer_base {
             } else {
                 $body = format_text(nl2br($message['comment']), FORMAT_HTML, ['context' => $context, 'para' => false]);
             }
+            if (
+                in_array($action, ['requested', 'cancelled'], true) &&
+                    listgrades_review_action_is_late($message['comment'] ?? null)
+            ) {
+                $body .= ' (' . get_string('reviewoutofperiod', 'listgrades') . ')';
+            }
             $recordedby = '';
             if (in_array($action, ['requested', 'cancelled'], true)) {
                 $source = listgrades_get_choice_review_source($message['comment'] ?? null);
@@ -196,11 +202,15 @@ class renderer extends \plugin_renderer_base {
                 'requestid' => $state['requestid'],
             ]);
             $profileurl = new moodle_url('/user/view.php', ['id' => $student->id, 'course' => $course->id]);
+            $statustext = get_string($statuskey, 'listgrades');
+            if (in_array($state['lastaction'], ['requested', 'cancelled'], true) && !empty($state['lastlate'])) {
+                $statustext .= ' (' . get_string('reviewoutofperiod', 'listgrades') . ')';
+            }
             $table->add_data([
                 $this->output->user_picture($student, ['courseid' => $course->id]),
                 html_writer::link($profileurl, s($student->firstname)),
                 html_writer::link($profileurl, s($student->lastname)),
-                userdate($state['lasttime']) . ' (' . get_string($statuskey, 'listgrades') . ')',
+                userdate($state['lasttime']) . ' (' . $statustext . ')',
                 $actions,
             ]);
         }

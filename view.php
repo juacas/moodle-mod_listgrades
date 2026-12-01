@@ -78,10 +78,23 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
     );
 
     // Group mode.
+    $groupmode = (int) groups_get_course_groupmode($course);
+    $listingseparate = $groupmode === SEPARATEGROUPS || groups_get_activity_groupmode($cm, $course) === SEPARATEGROUPS;
+    $canaccessallgroups = has_capability('moodle/site:accessallgroups', $context);
     $groupid = groups_get_activity_group($cm, true) ?: null;
+    if (
+        $groupmode === SEPARATEGROUPS && (!$groupid ||
+            (!$canaccessallgroups && !groups_is_member($groupid, $USER->id)))
+    ) {
+        $groupid = groups_get_course_group($course, true) ?: null;
+    }
+    if ($groupmode === SEPARATEGROUPS && !$canaccessallgroups && $groupid && !groups_is_member($groupid, $USER->id)) {
+        $groupid = null;
+    }
 
     // Use grader report to get the grades of the students.
     $grader = new grade_report_listing($course->id, null, $context);
+    $grader->clear_group_filter();
     $grader->load_users();
     $grader->load_final_grades();
 
@@ -123,8 +136,27 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
     // Get users to be graded.
     $users = $grader->get_users();
     $canviewallgrades = has_capability('moodle/grade:viewall', context_course::instance($course->id));
+    $statuserids = listgrades_get_statistics_user_ids(array_keys($users), $groupmode, $groupid, $canaccessallgroups);
+    if (!$canviewallgrades && !isset($users[$USER->id])) {
+        $users[$USER->id] = $DB->get_record('user', ['id' => $USER->id], '*', MUST_EXIST);
+    }
+    if (!isset($grades[$USER->id])) {
+        $grades[$USER->id] = listgrades_get_user_grades((int) $course->id, (int) $USER->id);
+        foreach ($gradeitems as $itemid => $gradeitem) {
+            if (!isset($grades[$USER->id][$itemid])) {
+                $grades[$USER->id][$itemid] = new grade_grade();
+                $grades[$USER->id][$itemid]->itemid = $itemid;
+                $grades[$USER->id][$itemid]->userid = $USER->id;
+            }
+            $grades[$USER->id][$itemid]->grade_item = $gradeitem;
+        }
+    }
     $selecteduserid = $USER->id;
-    if ($canviewallgrades && $requesteduserid && array_key_exists($requesteduserid, $users)) {
+    if (
+        $canviewallgrades && $requesteduserid && array_key_exists($requesteduserid, $users) &&
+            (!$listingseparate || $canaccessallgroups ||
+                ($groupid && groups_is_member($groupid, $requesteduserid)))
+    ) {
         $selecteduserid = $requesteduserid;
     }
 
@@ -139,7 +171,7 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
     if ($groupselector !== '') {
         $selectors[] = $groupselector;
     }
-    if ($canviewallgrades) {
+    if ($canviewallgrades && (!$listingseparate || $canaccessallgroups || $groupid)) {
         $baseurl = new moodle_url('/mod/listgrades/view.php', ['id' => $cm->id]);
         if ($groupid !== null) {
             $baseurl->param('group', $groupid);
@@ -163,6 +195,11 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
         $config->alloweddisplaymodes ?? LISTGRADES_ALLOWED_BOTH,
         $config->defaultdisplaymode ?? LISTGRADES_DISPLAY_INDIVIDUAL
     );
+    if ($displaymode === LISTGRADES_DISPLAY_LIST && $listingseparate && !$canaccessallgroups) {
+        $visibleusers = $groupid ? groups_get_members($groupid, 'u.id', 'u.id') : [];
+        $visibleusers[$USER->id] = true;
+        $users = array_intersect_key($users, $visibleusers);
+    }
     $currentuser = $DB->get_record('user', ['id' => $selecteduserid], '*', MUST_EXIST);
     if ($displaymode !== LISTGRADES_DISPLAY_LIST) {
         echo listgrades_render_individual_table(
@@ -195,7 +232,7 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
         $users = $DB->get_records_list('user', 'id', array_keys($users));
 
         // Get users with userfield.
-        if ($iscustomfield) {
+        if ($iscustomfield && $users) {
             // Get custom field values.
             $ids = array_keys($users);
             [$sqlin, $params] = $DB->get_in_or_equal($ids);
@@ -234,7 +271,13 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
         }
         // Iterate over the users.
         foreach ($users as $user) {
-            if ($groupid != null && !array_key_exists($user->id, $group)) {
+            if ($groupid !== null && !array_key_exists($user->id, $group) && (int) $user->id !== (int) $USER->id) {
+                continue;
+            }
+            if (
+                $listingseparate && $groupid === null && !$canaccessallgroups &&
+                    (int) $user->id !== (int) $USER->id
+            ) {
                 continue;
             }
             $row = [];
@@ -289,11 +332,6 @@ if ($isopen || has_capability('moodle/course:manageactivities', $context)) {
     }
 
     if (!empty($listgrades->showstatistics)) {
-        $statuserids = array_keys($users);
-        if ($groupid !== null) {
-            $groupmembers = groups_get_members($groupid, 'u.id', 'u.id');
-            $statuserids = array_values(array_intersect($statuserids, array_keys($groupmembers)));
-        }
         echo listgrades_render_statistics(
             $items,
             $gradeitems,
@@ -335,6 +373,7 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
     $reviewurl = new moodle_url('/mod/listgrades/review.php', ['id' => $cm->id]);
     $reviewdate = (int) $listgrades->reviewdate;
     $reviewopen = time() < $reviewdate;
+    $reviewchoice = listgrades_get_review_choice($listgrades);
     $canmanagereviews = has_capability('mod/listgrades:managereviews', $context);
 
     echo $OUTPUT->heading(get_string('reviewsection', 'listgrades'), 3);
@@ -353,24 +392,31 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
         echo $OUTPUT->box_start('generalbox listgrades-review-student');
         if (!$reviewstate['active']) {
             $status = $reviewstate['lastaction'] === 'cancelled' ? 'reviewoutcomecancelled' : 'reviewnotrequested';
-            if ($reviewopen) {
-                echo html_writer::tag('p', get_string($status, 'listgrades'));
-                if (empty($listgrades->reviewchoicecmid)) {
-                    echo html_writer::start_tag('form', ['method' => 'post', 'action' => $reviewurl->out(false)]);
-                    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-                    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'request']);
-                    echo html_writer::tag('button', get_string('reviewrequest', 'listgrades'), [
-                        'type' => 'submit',
-                        'class' => 'btn btn-primary',
-                    ]);
-                    echo html_writer::end_tag('form');
-                }
-            } else {
-                echo html_writer::tag('p', get_string($status, 'listgrades'));
+            $statustext = get_string($status, 'listgrades');
+            if ($reviewstate['lastaction'] === 'cancelled' && !empty($reviewstate['lastlate'])) {
+                $statustext .= ' (' . get_string('reviewoutofperiod', 'listgrades') . ')';
             }
-        } else if ($reviewopen && $reviewstate['lastaction'] === 'requested') {
-            echo html_writer::tag('p', get_string('reviewrequestedmessage', 'listgrades', userdate($reviewstate['requesttime'])));
-            if (empty($listgrades->reviewchoicecmid)) {
+            echo html_writer::tag('p', $statustext);
+            if (!$reviewchoice) {
+                if (!$reviewopen) {
+                    echo $OUTPUT->notification(get_string('reviewrequestlate', 'listgrades'), 'warning');
+                }
+                echo html_writer::start_tag('form', ['method' => 'post', 'action' => $reviewurl->out(false)]);
+                echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+                echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'request']);
+                echo html_writer::tag('button', get_string('reviewrequest', 'listgrades'), [
+                    'type' => 'submit',
+                    'class' => 'btn btn-primary',
+                ]);
+                echo html_writer::end_tag('form');
+            }
+        } else if ($reviewstate['lastaction'] === 'requested') {
+            $statustext = get_string('reviewrequestedmessage', 'listgrades', userdate($reviewstate['requesttime']));
+            if (!empty($reviewstate['lastlate'])) {
+                $statustext .= ' (' . get_string('reviewoutofperiod', 'listgrades') . ')';
+            }
+            echo html_writer::tag('p', $statustext);
+            if ($reviewopen && !$reviewchoice) {
                 echo html_writer::start_tag('form', ['method' => 'post', 'action' => $reviewurl->out(false)]);
                 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
                 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'cancel']);
@@ -389,11 +435,16 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
                 : get_string('reviewoutcomecommented', 'listgrades');
             echo html_writer::tag('p', $outcome . ' (' . userdate($reviewstate['lasttime']) . ')');
         }
-        if ($reviewopen && !empty($listgrades->reviewchoicecmid)) {
-            $choicecm = get_fast_modinfo($course)->get_cms()[$listgrades->reviewchoicecmid] ?? null;
-            if ($choicecm && $choicecm->modname === 'choice' && $choicecm->uservisible) {
-                echo html_writer::tag('p', get_string('reviewchoiceinstruction', 'listgrades'));
-                echo html_writer::link($choicecm->url, format_string($choicecm->name, true, ['context' => $choicecm->context]));
+        if ($reviewchoice) {
+            if ($reviewchoice->uservisible) {
+                $choicestatus = listgrades_get_review_choice_availability($reviewchoice);
+                $instruction = $reviewopen ? 'reviewchoiceinstruction' : 'reviewchoiceafterreview';
+                echo html_writer::tag('p', $choicestatus ?? get_string($instruction, 'listgrades'));
+                echo html_writer::link($reviewchoice->url, format_string(
+                    $reviewchoice->name,
+                    true,
+                    ['context' => $reviewchoice->context]
+                ));
             } else {
                 echo html_writer::tag('p', get_string('reviewchoiceunavailable', 'listgrades'));
             }
