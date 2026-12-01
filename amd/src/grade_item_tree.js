@@ -49,8 +49,9 @@ export const init = config => {
     }
 
     const badgeContainer = section.querySelector(SELECTORS.badgeContainer);
-    const branchToggles = [...section.querySelectorAll(SELECTORS.branchToggle)];
-    const itemMetadata = [...section.querySelectorAll(SELECTORS.itemMetadata)];
+    // Moodle also renders group labels inside the fieldset legend. Read the actual row label only.
+    const branchToggles = [...section.querySelectorAll(`.col-form-label ${SELECTORS.branchToggle}`)];
+    const itemMetadata = [...section.querySelectorAll(`.col-form-label ${SELECTORS.itemMetadata}`)];
     const columnToggles = [...section.querySelectorAll(SELECTORS.columnToggle)];
     const columns = Object.entries(config.columns);
     const itemCheckboxSelector = columns.map(([column]) =>
