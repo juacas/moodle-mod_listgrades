@@ -12,7 +12,7 @@ The **Moodle Privacy-Friendly Grade Publishing Plugin** allows teachers to publi
 
 - **Feedback-Only Rows:** Selecting feedback without its corresponding grade displays only the feedback in the individual report and does not include that grade in the statistics.
 
-- **Group Support:** Grade distributions and listings respect the activity group selection.
+- **Group Support:** Students can always see their own published grades, even when separate groups are enabled and they do not belong to a group. With separate course groups, statistics use the selected group; with visible groups or no groups, statistics use all graded students. Listings continue to respect group access restrictions.
 
 ### 2. Publication Modes
 
@@ -60,6 +60,8 @@ Administrators can enable the review process and configure its response options,
 The review conversation retains requests, cancellations, comments and published-grade snapshots across subsequent requests. Cancelling a request adds a dated entry; it does not remove or rewrite earlier records. Moodle's course reset and privacy deletion tools remain available when data must be erased.
 
 Teachers can optionally manage reservations through a Choice activity in the same course. A student's first answer creates a review request; removing all answers cancels it. Changing an option or removing only one of several answers does not cancel the request. When saving a linked choice, existing responses are synchronised; the earliest available modification time is used for each new request, because Choice stores modification times rather than original response times. Pending requests without an answer are cancelled, while completed reviews are preserved. Requests and cancellations made after the review date are recorded as late, provided the Choice activity accepts the change. The link is restored when both activities are included in a course backup.
+
+After saving a List Grades activity with a review date, teachers can create and link a Choice from its settings. The new activity is placed in the same course section and comes with four half-hour slots and a later option. Its response deadline is the review date; teachers can change the options and availability in Choice. Students see a link to the linked Choice and an availability notice when applicable. If the Choice is deleted or being deleted, students can request a review directly in List Grades instead.
 
 When Activity Rescheduler (`local_reschedule`) is installed, teachers can edit the publication opening and closing dates and the independent review-date milestone in its course timeline. Publication date changes also update the activity's calendar events.
 
