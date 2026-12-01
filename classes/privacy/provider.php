@@ -138,11 +138,14 @@ class provider implements \core_privacy\local\metadata\provider, core_userlist_p
             $export = [];
             foreach ($actions as $action) {
                 $comment = $action->comment;
-                $source = in_array($action->action, ['requested', 'cancelled'], true)
-                    ? listgrades_get_choice_review_source($comment) : null;
+                $isrequestaction = in_array($action->action, ['requested', 'cancelled'], true);
+                $islate = $isrequestaction && listgrades_review_action_is_late($comment);
+                $source = $isrequestaction ? listgrades_get_choice_review_source($comment) : null;
                 if ($source) {
                     $comment = listgrades_can_view_choice_review_source($source, $context, (int) $userid)
                         ? get_string('modulename', 'choice') . ': ' . $source['name'] : null;
+                } else if ($islate) {
+                    $comment = substr($comment, strlen('reviewlate:')) ?: null;
                 }
                 $export[] = [
                     'action' => $action->action,
@@ -151,6 +154,7 @@ class provider implements \core_privacy\local\metadata\provider, core_userlist_p
                     'studentid' => $action->userid,
                     'actorid' => $action->actorid,
                     'timecreated' => transform::datetime($action->timecreated),
+                    'late' => $islate,
                     'recordedat' => isset($source['recordedat']) && is_int($source['recordedat'])
                         ? transform::datetime($source['recordedat']) : null,
                 ];

@@ -46,7 +46,7 @@ require_sesskey();
 if (!listgrades_review_is_enabled($listgrades)) {
     throw new moodle_exception('reviewinvalidaction', 'listgrades');
 }
-if (!empty($listgrades->reviewchoicecmid) && in_array($action, ['request', 'cancel'], true)) {
+if (in_array($action, ['request', 'cancel'], true) && listgrades_get_review_choice($listgrades)) {
     throw new moodle_exception('reviewinvalidaction', 'listgrades');
 }
 
@@ -95,7 +95,7 @@ try {
         if ($comment === '') {
             throw new moodle_exception('reviewcommentrequired', 'listgrades');
         }
-    } else if ($action === 'request' && $now < $reviewdate && empty($state['active'])) {
+    } else if ($action === 'request' && empty($state['active'])) {
         $eventaction = 'requested';
     } else if (
         $action === 'cancel' && $now < $reviewdate && !empty($state['active']) &&

@@ -373,6 +373,7 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
     $reviewurl = new moodle_url('/mod/listgrades/review.php', ['id' => $cm->id]);
     $reviewdate = (int) $listgrades->reviewdate;
     $reviewopen = time() < $reviewdate;
+    $reviewchoice = listgrades_get_review_choice($listgrades);
     $canmanagereviews = has_capability('mod/listgrades:managereviews', $context);
 
     echo $OUTPUT->heading(get_string('reviewsection', 'listgrades'), 3);
@@ -391,24 +392,31 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
         echo $OUTPUT->box_start('generalbox listgrades-review-student');
         if (!$reviewstate['active']) {
             $status = $reviewstate['lastaction'] === 'cancelled' ? 'reviewoutcomecancelled' : 'reviewnotrequested';
-            if ($reviewopen) {
-                echo html_writer::tag('p', get_string($status, 'listgrades'));
-                if (empty($listgrades->reviewchoicecmid)) {
-                    echo html_writer::start_tag('form', ['method' => 'post', 'action' => $reviewurl->out(false)]);
-                    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-                    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'request']);
-                    echo html_writer::tag('button', get_string('reviewrequest', 'listgrades'), [
-                        'type' => 'submit',
-                        'class' => 'btn btn-primary',
-                    ]);
-                    echo html_writer::end_tag('form');
-                }
-            } else {
-                echo html_writer::tag('p', get_string($status, 'listgrades'));
+            $statustext = get_string($status, 'listgrades');
+            if ($reviewstate['lastaction'] === 'cancelled' && !empty($reviewstate['lastlate'])) {
+                $statustext .= ' (' . get_string('reviewoutofperiod', 'listgrades') . ')';
             }
-        } else if ($reviewopen && $reviewstate['lastaction'] === 'requested') {
-            echo html_writer::tag('p', get_string('reviewrequestedmessage', 'listgrades', userdate($reviewstate['requesttime'])));
-            if (empty($listgrades->reviewchoicecmid)) {
+            echo html_writer::tag('p', $statustext);
+            if (!$reviewchoice) {
+                if (!$reviewopen) {
+                    echo $OUTPUT->notification(get_string('reviewrequestlate', 'listgrades'), 'warning');
+                }
+                echo html_writer::start_tag('form', ['method' => 'post', 'action' => $reviewurl->out(false)]);
+                echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+                echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'request']);
+                echo html_writer::tag('button', get_string('reviewrequest', 'listgrades'), [
+                    'type' => 'submit',
+                    'class' => 'btn btn-primary',
+                ]);
+                echo html_writer::end_tag('form');
+            }
+        } else if ($reviewstate['lastaction'] === 'requested') {
+            $statustext = get_string('reviewrequestedmessage', 'listgrades', userdate($reviewstate['requesttime']));
+            if (!empty($reviewstate['lastlate'])) {
+                $statustext .= ' (' . get_string('reviewoutofperiod', 'listgrades') . ')';
+            }
+            echo html_writer::tag('p', $statustext);
+            if ($reviewopen && !$reviewchoice) {
                 echo html_writer::start_tag('form', ['method' => 'post', 'action' => $reviewurl->out(false)]);
                 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
                 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'cancel']);
@@ -427,11 +435,16 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
                 : get_string('reviewoutcomecommented', 'listgrades');
             echo html_writer::tag('p', $outcome . ' (' . userdate($reviewstate['lasttime']) . ')');
         }
-        if ($reviewopen && !empty($listgrades->reviewchoicecmid)) {
-            $choicecm = get_fast_modinfo($course)->get_cms()[$listgrades->reviewchoicecmid] ?? null;
-            if ($choicecm && $choicecm->modname === 'choice' && $choicecm->uservisible) {
-                echo html_writer::tag('p', get_string('reviewchoiceinstruction', 'listgrades'));
-                echo html_writer::link($choicecm->url, format_string($choicecm->name, true, ['context' => $choicecm->context]));
+        if ($reviewchoice) {
+            if ($reviewchoice->uservisible) {
+                $choicestatus = listgrades_get_review_choice_availability($reviewchoice);
+                $instruction = $reviewopen ? 'reviewchoiceinstruction' : 'reviewchoiceafterreview';
+                echo html_writer::tag('p', $choicestatus ?? get_string($instruction, 'listgrades'));
+                echo html_writer::link($reviewchoice->url, format_string(
+                    $reviewchoice->name,
+                    true,
+                    ['context' => $reviewchoice->context]
+                ));
             } else {
                 echo html_writer::tag('p', get_string('reviewchoiceunavailable', 'listgrades'));
             }

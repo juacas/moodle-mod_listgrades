@@ -35,8 +35,99 @@ Feature: Review sessions are private to each student
       | reviewenabled | 1             |
       | reviewdate    | ##tomorrow##  |
 
+  @javascript
+  Scenario: The teacher can open the currently selected choice
+    Given the following "activities" exist:
+      | activity | course | name                 |
+      | choice   | C1     | First appointments   |
+      | choice   | C1     | Second appointments  |
+    When I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "First appointments"
+    And I set the field "Choice activity for reservations" to "Second appointments"
+    And I follow "Open choice activity"
+    Then I should see "Second appointments"
+
+  @javascript
+  Scenario: A teacher is warned before creating a choice with an existing title
+    Given the following "activity" exists:
+      | activity | choice                          |
+      | course   | C1                              |
+      | name     | Review booking for Grade review |
+    When I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I press "Create a review booking choice"
+    Then I should see "A choice with this title already exists in the course"
+    And I press "Cancel"
+
+  @javascript
+  Scenario: Late choice reservations and cancellations are recorded as late
+    Given the following "activity" exists:
+      | activity    | choice              |
+      | course      | C1                  |
+      | name        | Review appointments |
+      | allowupdate | 1                   |
+      | option      | Slot 1, Slot 2      |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Select/deselect all grades" to "1"
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I set the field "id_reviewdate_year" to "2020"
+    And I press "Save and return to course"
+    And I am on the "Review appointments" "choice activity" page logged in as student1
+    When I choose "Slot 1" from "Review appointments" choice activity
+    And I am on the "Grade review" "listgrades activity" page
+    Then I should see "Review requested (Late)"
+    And I follow "Review appointments"
+    And I follow "Remove my choice"
+    And I am on the "Grade review" "listgrades activity" page
+    And I should see "Request cancelled (Late)"
+
+  @javascript
+  Scenario: Students can open a closed review choice after the review date
+    Given the following "activity" exists:
+      | activity  | choice              |
+      | course    | C1                  |
+      | name      | Review appointments |
+      | timeclose | ##yesterday##       |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Select/deselect all grades" to "1"
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I set the field "id_reviewdate_year" to "2020"
+    And I press "Save and return to course"
+    When I am on the "Grade review" "listgrades activity" page logged in as student1
+    Then I should see "This choice closed on"
+    And "Review appointments" "link" should exist
+    And I should not see "Use the following choice activity to request or cancel"
+
+  @javascript
+  Scenario: Students can request and cancel directly after the linked choice is deleted
+    Given the following "activity" exists:
+      | activity | choice              |
+      | course   | C1                  |
+      | name     | Review appointments |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Select/deselect all grades" to "1"
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I press "Save and return to course"
+    And I turn editing mode on
+    And I delete "Review appointments" activity
+    When I am on the "Grade review" "listgrades activity" page logged in as student1
+    And I press "Request a review"
+    Then I should see "Your review request has been recorded"
+    And I press "Cancel review request"
+    And I should see "Your review request was cancelled"
+
   Scenario: Students see only their own review comments
     Given I am on the "Grade review" "listgrades activity" page logged in as student1
+    And I should not see "The review has already started. If you request a review now, your request will be late."
     And I press "Request a review"
     And I log out
     And I am on the "Grade review" "listgrades activity" page logged in as student2
@@ -62,7 +153,7 @@ Feature: Review sessions are private to each student
     And I should not see "Bob private comment"
     And I should not see "Manage reviews"
 
-  Scenario: A student without a request does not see a waiting message after the review date
+  Scenario: A student can request a review after the scheduled date
     Given the following "activity" exists:
       | activity      | listgrades    |
       | course        | C1            |
@@ -72,6 +163,11 @@ Feature: Review sessions are private to each student
     When I am on the "Past review" "listgrades activity" page logged in as student1
     Then I should see "You have not requested a review."
     And I should not see "The review date has not yet arrived."
+    And I should see "The review has already started. If you request a review now, your request will be late."
+    And "Request a review" "button" should exist
+    When I press "Request a review"
+    Then I should see "Your review request has been recorded"
+    And "Record completion of the review" "button" should exist
     And "Request a review" "button" should not exist
 
   @javascript
@@ -137,6 +233,7 @@ Feature: Review sessions are private to each student
     And I set the field "I have observations about the review process." to "1"
     And I press "Record completion of the review"
     Then I should see "I have observations about the review process."
+    And I should see "✓ I have observations about the review process."
     And I should not see "Published grade:"
 
   @javascript
