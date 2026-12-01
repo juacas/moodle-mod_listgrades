@@ -98,7 +98,7 @@ function listgrades_serialize_review_message(array $selected, string $comment): 
         if (!isset($options[$identifier])) {
             throw new moodle_exception('reviewinvalidaction', 'listgrades');
         }
-        $lines[] = '- ' . $options[$identifier];
+        $lines[] = '✓ ' . $options[$identifier];
     }
     if ($comment !== '') {
         $lines[] = get_string('comments') . ': ' . $comment;
@@ -154,6 +154,9 @@ function listgrades_serialize_choice_review_source(int $cmid, string $name, ?int
  * @return array|null Choice source, or null for actions without a source.
  */
 function listgrades_get_choice_review_source(?string $comment): ?array {
+    if (listgrades_review_action_is_late($comment)) {
+        $comment = substr($comment, strlen('reviewlate:'));
+    }
     if ($comment === null || strpos($comment, 'choice:') !== 0) {
         return null;
     }
@@ -165,6 +168,16 @@ function listgrades_get_choice_review_source(?string $comment): ?array {
         return null;
     }
     return $source;
+}
+
+/**
+ * Check the immutable lateness marker stored with a review action.
+ *
+ * @param string|null $comment Serialized action data.
+ * @return bool Whether the action was recorded outside the review deadline.
+ */
+function listgrades_review_action_is_late(?string $comment): bool {
+    return $comment !== null && strpos($comment, 'reviewlate:') === 0;
 }
 
 /**
@@ -197,6 +210,151 @@ function listgrades_review_is_enabled(stdClass $instance): bool {
 }
 
 /**
+ * Get existing course choices that are not being deleted.
+ *
+ * @param int $courseid Course id.
+ * @return cm_info[] Choices indexed by instance id.
+ */
+function listgrades_get_course_review_choices(int $courseid): array {
+    global $DB;
+
+    $ids = $DB->get_fieldset_sql(
+        "SELECT cm.id
+           FROM {course_modules} cm
+           JOIN {modules} m ON m.id = cm.module
+           JOIN {choice} c ON c.id = cm.instance
+          WHERE cm.course = :courseid AND m.name = :modname AND cm.deletioninprogress = 0",
+        ['courseid' => $courseid, 'modname' => 'choice']
+    );
+    $validids = array_fill_keys($ids, true);
+    $choices = get_fast_modinfo($courseid)->get_instances_of('choice');
+    return array_filter($choices, static fn(cm_info $choice): bool => isset($validids[$choice->id]));
+}
+
+/**
+ * Find the linked choice if it still exists and is not being deleted.
+ *
+ * Visibility restrictions do not mean the choice has been deleted.
+ *
+ * @param stdClass $instance Listgrades instance.
+ * @return cm_info|null The linked choice, or null if it no longer exists.
+ */
+function listgrades_get_review_choice(stdClass $instance): ?cm_info {
+    if (empty($instance->reviewchoicecmid)) {
+        return null;
+    }
+    $choice = get_coursemodule_from_id('choice', $instance->reviewchoicecmid, $instance->course);
+    if (!$choice || !empty($choice->deletioninprogress)) {
+        return null;
+    }
+    $cms = get_fast_modinfo($instance->course)->get_cms();
+    return $cms[$choice->id] ?? null;
+}
+
+/**
+ * Describe a linked choice's opening or closing date when it is not open.
+ *
+ * @param cm_info $choicecm Linked choice course module.
+ * @return string|null Availability message, or null if the choice is open.
+ */
+function listgrades_get_review_choice_availability(cm_info $choicecm): ?string {
+    global $CFG, $DB;
+
+    require_once($CFG->dirroot . '/mod/choice/lib.php');
+    $choice = $DB->get_record('choice', ['id' => $choicecm->instance], '*', MUST_EXIST);
+    [, $warnings] = choice_get_availability_status($choice);
+    if (isset($warnings['notopenyet'])) {
+        return get_string('reviewchoicenotopen', 'listgrades', $warnings['notopenyet']);
+    }
+    if (isset($warnings['expired'])) {
+        return get_string('reviewchoiceclosed', 'listgrades', $warnings['expired']);
+    }
+    return null;
+}
+
+/**
+ * Create and link a Choice activity for review appointments.
+ *
+ * @param stdClass $instance Saved Listgrades instance.
+ * @param context_module $context Listgrades context.
+ * @return int New Choice course module id.
+ */
+function listgrades_create_review_choice(stdClass $instance, context_module $context): int {
+    global $CFG, $DB;
+
+    require_once($CFG->dirroot . '/course/modlib.php');
+    require_once($CFG->dirroot . '/mod/choice/lib.php');
+    $cm = get_coursemodule_from_instance('listgrades', $instance->id, $instance->course, false, MUST_EXIST);
+    if ((int) $context->instanceid !== (int) $cm->id || !listgrades_review_is_enabled($instance) || empty($instance->reviewdate)) {
+        throw new moodle_exception('reviewinvalidaction', 'listgrades');
+    }
+    $coursecontext = context_course::instance($instance->course);
+    require_capability('moodle/course:manageactivities', $context);
+    require_capability('moodle/course:manageactivities', $coursecontext);
+    require_capability('mod/choice:addinstance', $coursecontext);
+    $course = $DB->get_record('course', ['id' => $instance->course], '*', MUST_EXIST);
+    $section = $DB->get_record('course_sections', ['id' => $cm->section, 'course' => $course->id], '*', MUST_EXIST);
+    [, , , , $choice] = prepare_new_moduleinfo_data($course, 'choice', $section->section);
+    $name = format_string($instance->name, true, ['context' => $context, 'escape' => false]);
+    $choice->name = get_string('reviewchoicename', 'listgrades', $name);
+    $gradelinks = (object) [
+        'activity' => html_writer::link(new moodle_url('/mod/listgrades/view.php', ['id' => $cm->id]), s($name)),
+        'gradebook' => html_writer::link(
+            new moodle_url('/grade/report/user/index.php', ['id' => $course->id]),
+            get_string('reviewchoicegradebook', 'listgrades')
+        ),
+    ];
+    $choice->introeditor['text'] = html_writer::tag('h3', get_string('reviewchoiceintroheading', 'listgrades', s($name))) .
+        html_writer::tag('p', get_string('reviewchoiceintrofirst', 'listgrades', s($name))) .
+        html_writer::tag('p', get_string('reviewchoiceintrosecond', 'listgrades')) .
+        html_writer::tag('p', get_string('reviewchoiceintrogrades', 'listgrades', $gradelinks));
+    $choice->introeditor['format'] = FORMAT_HTML;
+    $choice->display = CHOICE_DISPLAY_VERTICAL;
+    $choice->allowupdate = 1;
+    $choice->allowmultiple = 0;
+    $choice->limitanswers = 1;
+    $choice->showavailable = 1;
+    $choice->showresults = CHOICE_SHOWRESULTS_ALWAYS;
+    $choice->publish = CHOICE_PUBLISH_ANONYMOUS;
+    $choice->showunanswered = 0;
+    $choice->includeinactive = 0;
+    $choice->showpreview = 0;
+    $choice->timeopen = 0;
+    $choice->timeclose = (int) $instance->reviewdate;
+    $choice->option = [];
+    $choice->limit = [];
+    $timeformat = get_string('strftimetime', 'langconfig');
+    for ($slot = 0; $slot < 4; $slot++) {
+        $start = (int) $instance->reviewdate + $slot * 30 * MINSECS;
+        $choice->option[] = get_string('reviewchoiceslot', 'listgrades', (object) [
+            'start' => userdate($start, $timeformat),
+            'end' => userdate($start + 30 * MINSECS, $timeformat),
+        ]);
+        $choice->limit[] = 3;
+    }
+    $choice->option[] = get_string(
+        'reviewchoicefrom',
+        'listgrades',
+        userdate((int) $instance->reviewdate + 2 * HOURSECS, $timeformat)
+    );
+    // Count active enrolments with a student role, without counting teachers.
+    $students = [];
+    foreach (get_archetype_roles('student') as $role) {
+        $students += get_role_users($role->id, $coursecontext, true, 'u.id', 'u.id');
+    }
+    $enrolled = get_enrolled_users($coursecontext, '', 0, 'u.id', null, 0, 0, true);
+    $choice->limit[] = count(array_intersect_key($students, $enrolled));
+
+    $transaction = $DB->start_delegated_transaction();
+    $created = add_moduleinfo($choice, $course);
+    $instance->reviewchoicecmid = (int) $created->coursemodule;
+    $DB->set_field('listgrades', 'reviewchoicecmid', $instance->reviewchoicecmid, ['id' => $instance->id]);
+    listgrades_sync_choice_reservations($instance, $context);
+    $transaction->allow_commit();
+    return $instance->reviewchoicecmid;
+}
+
+/**
  * Persist a review action and dispatch its Moodle event.
  *
  * The caller must hold the review lock for this instance and student.
@@ -223,6 +381,12 @@ function listgrades_record_review_action(
 ): int {
     global $DB;
 
+    if (
+        in_array($action, ['requested', 'cancelled'], true) && !empty($instance->reviewdate) &&
+            $timestamp >= (int) $instance->reviewdate
+    ) {
+        $comment = 'reviewlate:' . ($comment ?? '');
+    }
     $recordid = $DB->insert_record('listgrades_review', (object) [
         'listgradesid' => $instance->id,
         'userid' => $userid,
@@ -257,6 +421,10 @@ function listgrades_process_choice_review_event(\core\event\base $event, bool $d
     if (!$userid) {
         return;
     }
+    $choicecm = get_coursemodule_from_id('choice', $event->contextinstanceid, $event->courseid);
+    if (!$choicecm || !empty($choicecm->deletioninprogress)) {
+        return;
+    }
     if ($deleted) {
         require_once($CFG->dirroot . '/mod/choice/lib.php');
         $choice = (object) ['id' => $event->other['choiceid']];
@@ -274,7 +442,7 @@ function listgrades_process_choice_review_event(\core\event\base $event, bool $d
         'reviewchoicecmid' => $event->contextinstanceid,
     ]);
     foreach ($instances as $instance) {
-        if (!listgrades_review_is_enabled($instance) || !$instance->reviewdate || time() >= $instance->reviewdate) {
+        if (!listgrades_review_is_enabled($instance) || !$instance->reviewdate) {
             continue;
         }
         $cm = get_coursemodule_from_instance('listgrades', $instance->id, $instance->course, false, MUST_EXIST);
@@ -320,7 +488,10 @@ function listgrades_sync_choice_reservations(stdClass $instance, context_module 
         return;
     }
     require_once($CFG->dirroot . '/mod/choice/lib.php');
-    $choicecm = get_coursemodule_from_id('choice', $instance->reviewchoicecmid, $instance->course, false, MUST_EXIST);
+    $choicecm = listgrades_get_review_choice($instance);
+    if (!$choicecm) {
+        return;
+    }
     $choice = (object) ['id' => $choicecm->instance];
     $userids = [];
     foreach (choice_get_all_responses($choice) as $answer) {
@@ -384,6 +555,7 @@ function listgrades_get_review_states(int $listgradesid, ?int $userid = null): a
                 'lastaction' => '',
                 'lastcomment' => '',
                 'lasttime' => 0,
+                'lastlate' => false,
                 'snapshot' => '',
                 'comments' => [],
                 'history' => [],
@@ -402,6 +574,7 @@ function listgrades_get_review_states(int $listgradesid, ?int $userid = null): a
             $states[$userid]['requesttime'] = (int) $event->timecreated;
             $states[$userid]['requestid'] = (int) $event->id;
             $states[$userid]['lastaction'] = 'requested';
+            $states[$userid]['lastlate'] = listgrades_review_action_is_late($event->comment);
             $states[$userid]['lastcomment'] = '';
             $states[$userid]['lasttime'] = (int) $event->timecreated;
             $states[$userid]['snapshot'] = '';
@@ -409,10 +582,12 @@ function listgrades_get_review_states(int $listgradesid, ?int $userid = null): a
         } else if ($event->action === 'cancelled') {
             $states[$userid]['active'] = false;
             $states[$userid]['lastaction'] = 'cancelled';
+            $states[$userid]['lastlate'] = listgrades_review_action_is_late($event->comment);
             $states[$userid]['lasttime'] = (int) $event->timecreated;
         } else if ($states[$userid]['active'] && $event->action === 'reopened') {
             $states[$userid]['requestid'] = (int) $event->id;
             $states[$userid]['lastaction'] = 'requested';
+            $states[$userid]['lastlate'] = false;
             $states[$userid]['lasttime'] = (int) $event->timecreated;
             $states[$userid]['comments'][] = [
                 'actorid' => (int) $event->actorid,

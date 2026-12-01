@@ -273,6 +273,17 @@ function listgrades_update_instance($data, $mform) {
     global $CFG, $DB;
     require_once("$CFG->libdir/resourcelib.php");
 
+    if (!empty($data->createreviewchoice)) {
+        if (!$mform || !listgrades_review_is_enabled($data) || empty($data->reviewusechoice) || empty($data->reviewdate)) {
+            throw new moodle_exception('reviewinvalidaction', 'listgrades');
+        }
+        $coursecontext = context_course::instance($data->course);
+        require_capability('moodle/course:manageactivities', context_module::instance($data->coursemodule));
+        require_capability('moodle/course:manageactivities', $coursecontext);
+        require_capability('mod/choice:addinstance', $coursecontext);
+    }
+
+    $transaction = !empty($data->createreviewchoice) ? $DB->start_delegated_transaction() : null;
     $cmid        = $data->coursemodule;
     $draftitemid = $data->signature['itemid'];
 
@@ -306,8 +317,13 @@ function listgrades_update_instance($data, $mform) {
     \core_completion\api::update_completion_date_event($cmid, 'listgrades', $data->id, $completiontimeexpected);
     listgrades_update_calendar($data);
     $instance = $DB->get_record('listgrades', ['id' => $data->id], '*', MUST_EXIST);
-    if (isset($data->reviewchoicecmid) && !empty($instance->reviewenabled) && !empty($instance->reviewchoicecmid)) {
+    if (!empty($data->createreviewchoice)) {
+        listgrades_create_review_choice($instance, $context);
+    } else if (isset($data->reviewchoicecmid) && !empty($instance->reviewenabled) && !empty($instance->reviewchoicecmid)) {
         listgrades_sync_choice_reservations($instance, $context);
+    }
+    if ($transaction) {
+        $transaction->allow_commit();
     }
     return true;
 }
