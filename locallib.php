@@ -462,13 +462,7 @@ function listgrades_build_review_snapshot(stdClass $instance, context $context, 
     $grader = new grade_report_listing($course->id, null, $context);
     $gradeitems = $grader->get_gradeitems();
     $itemnames = $grader->get_item_names();
-    $usergrades = [];
-    $sql = 'SELECT gg.* FROM {grade_grades} gg
-              JOIN {grade_items} gi ON gi.id = gg.itemid
-             WHERE gi.courseid = :courseid AND gg.userid = :userid';
-    foreach ($DB->get_records_sql($sql, ['courseid' => $course->id, 'userid' => $userid]) as $record) {
-        $usergrades[$record->itemid] = new grade_grade($record, false);
-    }
+    $usergrades = listgrades_get_user_grades((int) $course->id, $userid);
     return listgrades_render_individual_table(
         array_keys((array) unserialize_array($instance->items)),
         $gradeitems,
@@ -478,6 +472,48 @@ function listgrades_build_review_snapshot(stdClass $instance, context $context, 
         $DB->get_record('user', ['id' => $userid], '*', MUST_EXIST),
         $timestamp ?? time()
     );
+}
+
+/**
+ * Fetch a user's own grades independently of the grader report's group filters.
+ *
+ * @param int $courseid Course id.
+ * @param int $userid User whose grades are being displayed.
+ * @return grade_grade[] Grades keyed by item id.
+ */
+function listgrades_get_user_grades(int $courseid, int $userid): array {
+    global $DB;
+
+    $usergrades = [];
+    $sql = 'SELECT gg.* FROM {grade_grades} gg
+              JOIN {grade_items} gi ON gi.id = gg.itemid
+             WHERE gi.courseid = :courseid AND gg.userid = :userid';
+    foreach ($DB->get_records_sql($sql, ['courseid' => $courseid, 'userid' => $userid]) as $record) {
+        $usergrades[$record->itemid] = new grade_grade($record, false);
+    }
+    return $usergrades;
+}
+
+/**
+ * Choose the cohort for aggregated statistics using the course group mode.
+ *
+ * @param int[] $userids Gradebook users.
+ * @param int $groupmode Course group mode.
+ * @param int|null $groupid Selected group, if any.
+ * @param bool $canaccessallgroups Whether the viewer may access all groups.
+ * @return int[] Eligible user ids.
+ */
+function listgrades_get_statistics_user_ids(array $userids, int $groupmode, ?int $groupid, bool $canaccessallgroups): array {
+    global $DB;
+
+    if ($groupmode !== SEPARATEGROUPS) {
+        return array_values($userids);
+    }
+    if (!$groupid) {
+        return $canaccessallgroups ? array_values($userids) : [];
+    }
+    $members = $DB->get_fieldset_select('groups_members', 'userid', 'groupid = ?', [$groupid]);
+    return array_values(array_intersect($userids, $members));
 }
 
 /**
@@ -557,6 +593,16 @@ function listgrades_resolve_display_mode(
  * Grader report adapted for grade publication.
  */
 class grade_report_listing extends grade_report_grader {
+    /**
+     * Load the gradebook cohort without the report's implicit course group filter.
+     * Display and statistics apply their own authorised group filters.
+     */
+    public function clear_group_filter(): void {
+        $this->groupsql = '';
+        $this->groupwheresql = '';
+        $this->groupwheresql_params = [];
+    }
+
     /**
      * Constructor to override the calculation of grade_tree (avoid removing collapsed categories).
      *

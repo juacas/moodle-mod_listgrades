@@ -115,6 +115,60 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Own grades remain available without a group and statistics use the course group mode.
+     */
+    public function test_grade_and_statistics_cohorts_with_groups(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+        $students = [];
+        for ($i = 0; $i < 3; $i++) {
+            $students[] = $generator->create_and_enrol($course, 'student');
+        }
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $students[0]->id]);
+        $othergroup = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $othergroup->id, 'userid' => $students[1]->id]);
+        $instance = $generator->create_module('listgrades', ['course' => $course->id]);
+        $item = new \grade_item();
+        $item->courseid = $course->id;
+        $item->itemtype = 'manual';
+        $item->itemname = 'Exam';
+        $item->gradetype = GRADE_TYPE_VALUE;
+        $item->grademin = 0;
+        $item->grademax = 100;
+        $item->insert();
+        $item->update_final_grade($students[2]->id, 13, 'gradebook');
+
+        $this->setUser($students[2]);
+        $PAGE->set_course($course);
+        $context = \context_module::instance($instance->cmid);
+        $PAGE->set_context($context);
+        $report = new \grade_report_listing($course->id, null, $context);
+        $report->load_users();
+        $this->assertArrayNotHasKey($students[2]->id, $report->get_users());
+        $report = new \grade_report_listing($course->id, null, $context);
+        $report->clear_group_filter();
+        $report->load_users();
+        $report->load_final_grades();
+        $userids = array_keys($report->get_users());
+        $this->assertArrayHasKey($students[2]->id, $report->get_users());
+        $this->assertEquals(13, $report->get_grades()[$students[2]->id][$item->id]->finalgrade);
+        $this->assertEquals(13, listgrades_get_user_grades($course->id, $students[2]->id)[$item->id]->finalgrade);
+        $this->assertEqualsCanonicalizing(
+            [$students[0]->id],
+            listgrades_get_statistics_user_ids($userids, SEPARATEGROUPS, $group->id, false)
+        );
+        $this->assertSame([], listgrades_get_statistics_user_ids($userids, SEPARATEGROUPS, null, false));
+        $this->assertEqualsCanonicalizing($userids, listgrades_get_statistics_user_ids($userids, SEPARATEGROUPS, null, true));
+        $this->assertEqualsCanonicalizing($userids, listgrades_get_statistics_user_ids($userids, VISIBLEGROUPS, $group->id, false));
+        $this->assertEqualsCanonicalizing($userids, listgrades_get_statistics_user_ids($userids, NOGROUPS, null, false));
+    }
+
+    /**
      * Grade snapshots follow the same publication window as the activity view.
      */
     public function test_publication_window(): void {
