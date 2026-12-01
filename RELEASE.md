@@ -1,14 +1,13 @@
-# List Grades v1.2.1
+# List Grades v1.2.2
 
-## Review appointments with Moodle Choice
+## Easier review appointments
 
-- Organise review appointments using a Choice activity in the same course, with the available slots and capacity limits configured in Choice.
-- Students can request a review by choosing a slot and cancel it by removing their answers. Existing Choice responses are synchronised when the activities are linked.
-- Review histories identify requests and cancellations made through Choice, while preserving earlier conversations and completed reviews.
+- Create and link a Choice activity directly from List Grades settings, with ready-made appointment slots and an explanatory description.
+- Students can open the linked Choice from their report and see when it is unavailable. If it is removed, they can request their review directly in List Grades.
+- Review requests and cancellations after the review date are recorded as late, including those received through Choice when it accepts responses.
 
-## A clearer review workflow
+## More reliable grade publishing
 
-- Teachers can expand each student's review history when needed and follow the latest status and its date in the review management table.
-- The review date can be displayed with the published grades, independently of the review workflow.
-- When Activity Rescheduler is available, publication dates and the review date can be managed from the course timeline.
-- The English and Spanish project website now explains how to organise review appointments with Choice.
+- Students can see their own published grades even when separate groups are enabled and they do not belong to a group.
+- Statistics use the student's group in separate-group courses and all graded students in visible-group or no-group courses.
+- The selected grade-item summary now shows one badge per item.

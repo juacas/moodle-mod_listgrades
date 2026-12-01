@@ -91,7 +91,10 @@ final class lib_test extends \advanced_testcase {
         $this->assertNull(listgrades_get_review_choice($instance));
         $this->assertArrayNotHasKey($choice->id, listgrades_get_course_review_choices((int) $course->id));
         $DB->set_field('course_modules', 'deletioninprogress', 0, ['id' => $choice->cmid]);
-        if (class_exists(\core_courseformat\formatactions::class)) {
+        if (
+            class_exists(\core_courseformat\formatactions::class) &&
+                method_exists(\core_courseformat\formatactions::cm($course->id), 'delete')
+        ) {
             \core_courseformat\formatactions::cm($course->id)->delete($choice->cmid);
         } else {
             course_delete_module($choice->cmid);

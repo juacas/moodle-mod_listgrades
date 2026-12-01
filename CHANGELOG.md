@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.2.2 (2026-12-01)
+
+Changes since [v1.2.1](https://github.com/juacas/moodle-mod_listgrades/compare/v1.2.1...v1.2.2).
+
+### Added
+
+- Create and link a Choice activity with preconfigured review slots directly from the activity settings, with duplicate-name confirmation.
+- Show students the linked Choice and its availability, and record late requests and cancellations in the review history.
+
+### Improved
+
+- Allow direct review requests when a linked Choice has been deleted or is being deleted, and continue accepting direct requests after the review date with a late notice.
+- Mark selected review response options in the conversation history.
+- Calculate statistics for the selected group in separate-group courses and for all graded students in visible-group or no-group courses.
+
+### Fixed
+
+- Display a student's own published grades when separate groups are enabled and the student has no group.
+- Avoid duplicate selected-item badges in the grade selector.
+- Retain the appropriate review status when Choice answers change after the review date.
+
 ## v1.2.1 (2026-11-28)
 
 Changes since [v1.2.0](https://github.com/juacas/moodle-mod_listgrades/tree/v1.2.0).
