@@ -48,7 +48,7 @@
     display: grid;
     min-width: max-content;
     width: calc(var(--listgrades-tree-selector-column-count, 1) * 2.5rem);
-    height: 6rem;
+    min-height: 6rem;
     align-items: stretch;
     grid-auto-flow: column;
     grid-auto-columns: 2.5rem;
@@ -58,14 +58,13 @@
 .listgrades-tree-selector-column-heading {
     display: grid;
     width: 2.5rem;
-    height: 100%;
     box-sizing: border-box;
     margin: 0;
     padding: .25rem;
     align-items: end;
     justify-items: center;
     border-left: 1px solid var(--bs-border-color, #dee2e6);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto;
     gap: .25rem;
 }
 
@@ -152,7 +151,6 @@
 
 .listgrades-tree-selector-scroll > .listgrades-tree-selector-header-row > .col-form-label {
     min-width: 0;
-    height: 6rem;
     overflow: hidden;
 }
 
