@@ -40,6 +40,161 @@ namespace mod_listgrades;
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class lib_test extends \advanced_testcase {
     /**
+     * Closed Choices allow direct requests, which remain authoritative during synchronisation.
+     */
+    public function test_closed_choice_direct_review_requests(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('reviewprocess', 1, 'listgrades');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $choice = $this->getDataGenerator()->create_module('choice', [
+            'course' => $course->id, 'timeclose' => time() - HOURSECS,
+        ]);
+        $activity = $this->getDataGenerator()->create_module('listgrades', [
+            'course' => $course->id, 'reviewenabled' => 1, 'reviewdate' => time() + DAYSECS,
+            'reviewchoicecmid' => $choice->cmid,
+        ]);
+        $context = \context_module::instance($activity->cmid);
+        $this->assertNotNull(listgrades_get_review_choice($activity));
+        $this->assertNull(listgrades_get_active_review_choice($activity));
+        listgrades_record_review_action(
+            $activity,
+            $context,
+            $student->id,
+            $student->id,
+            'requested',
+            time(),
+            'reviewdirect:' . $choice->cmid
+        );
+        listgrades_sync_choice_reservations($activity, $context);
+        $state = listgrades_get_review_states($activity->id, $student->id)[$student->id];
+        $this->assertTrue($state['active']);
+        $options = $DB->get_records('choice_options', ['choiceid' => $choice->id], 'id ASC');
+        $option = reset($options);
+        $DB->insert_record('choice_answers', (object) [
+            'choiceid' => $choice->id, 'userid' => $student->id, 'optionid' => $option->id, 'timemodified' => time(),
+        ]);
+        listgrades_record_review_action(
+            $activity,
+            $context,
+            $student->id,
+            $student->id,
+            'cancelled',
+            time(),
+            'reviewdirect:' . $choice->cmid
+        );
+        listgrades_sync_choice_reservations($activity, $context);
+        $state = listgrades_get_review_states($activity->id, $student->id)[$student->id];
+        $this->assertFalse($state['active']);
+        $DB->set_field('choice', 'timeclose', 0, ['id' => $choice->id]);
+        $this->assertNotNull(listgrades_get_active_review_choice($activity));
+        listgrades_sync_choice_reservations($activity, $context);
+        $state = listgrades_get_review_states($activity->id, $student->id)[$student->id];
+        $this->assertFalse($state['active']);
+        $otherchoice = $this->getDataGenerator()->create_module('choice', ['course' => $course->id]);
+        $otheroption = $DB->get_field_select('choice_options', 'id', 'choiceid = ?', [$otherchoice->id], IGNORE_MULTIPLE);
+        $DB->insert_record('choice_answers', (object) [
+            'choiceid' => $otherchoice->id, 'userid' => $student->id, 'optionid' => $otheroption, 'timemodified' => time(),
+        ]);
+        $activity->reviewchoicecmid = $otherchoice->cmid;
+        listgrades_sync_choice_reservations($activity, $context);
+        $state = listgrades_get_review_states($activity->id, $student->id)[$student->id];
+        $this->assertTrue($state['active']);
+    }
+
+    /**
+     * Test that a linked choice is renamed only when explicitly accepted.
+     */
+    public function test_rename_review_choice(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('reviewprocess', 1, 'listgrades');
+        $course = $this->getDataGenerator()->create_course();
+        $choice = $this->getDataGenerator()->create_module('choice', ['course' => $course->id, 'name' => 'Original choice']);
+        $activity = $this->getDataGenerator()->create_module('listgrades', [
+            'course' => $course->id, 'name' => 'Original', 'reviewenabled' => 1,
+            'reviewdate' => time() + DAYSECS, 'reviewchoicecmid' => $choice->cmid,
+        ]);
+        $update = function (string $name, bool $rename) use ($DB, $activity): void {
+            $data = $DB->get_record('listgrades', ['id' => $activity->id], '*', MUST_EXIST);
+            $data->items = array_keys((array) unserialize_array($data->items));
+            $data->instance = $activity->id;
+            $data->coursemodule = $activity->cmid;
+            $data->revision = 1;
+            $data->signature = ['format' => $data->footerformat, 'text' => $data->footer, 'itemid' => 0];
+            $data->name = $name;
+            $data->renamereviewchoice = (int) $rename;
+            listgrades_update_instance($data, null);
+        };
+        $update('First name', false);
+        $this->assertSame('Original choice', $DB->get_field('choice', 'name', ['id' => $choice->id]));
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $options = $DB->get_records('choice_options', ['choiceid' => $choice->id], 'id ASC');
+        $option = reset($options);
+        $DB->insert_record('choice_answers', (object) [
+            'choiceid' => $choice->id, 'userid' => $student->id, 'optionid' => $option->id, 'timemodified' => time(),
+        ]);
+        $update('Final name', true);
+        $this->assertSame(
+            get_string('reviewchoicename', 'listgrades', 'Final name'),
+            $DB->get_field('choice', 'name', ['id' => $choice->id])
+        );
+        $update('Final name', true);
+        $this->assertSame(
+            get_string('reviewchoicename', 'listgrades', 'Final name'),
+            $DB->get_field('choice', 'name', ['id' => $choice->id])
+        );
+    }
+
+    /**
+     * Review slots are regenerated only when the linked Choice has no answers.
+     */
+    public function test_reschedule_review_choice(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $oldtime = time() + DAYSECS;
+        $newtime = $oldtime + DAYSECS;
+        $choice = $this->getDataGenerator()->create_module('choice', ['course' => $course->id, 'timeclose' => $oldtime]);
+        $activity = $this->getDataGenerator()->create_module('listgrades', [
+            'course' => $course->id, 'reviewenabled' => 1, 'reviewdate' => $oldtime, 'reviewchoicecmid' => $choice->cmid,
+        ]);
+        $data = $DB->get_record('listgrades', ['id' => $activity->id], '*', MUST_EXIST);
+        $data->items = array_keys((array) unserialize_array($data->items));
+        $data->instance = $activity->id;
+        $data->coursemodule = $activity->cmid;
+        $data->revision = 1;
+        $data->signature = ['format' => $data->footerformat, 'text' => $data->footer, 'itemid' => 0];
+        $data->reviewdate = $newtime;
+        $data->reschedulereviewchoice = 1;
+        listgrades_update_instance($data, null);
+        $options = array_values($DB->get_records('choice_options', ['choiceid' => $choice->id], 'id ASC'));
+        $this->assertCount(5, $options);
+        $this->assertEquals([3, 3, 3, 3, 1], array_column($options, 'maxanswers'));
+        $this->assertEquals($newtime, $DB->get_field('choice', 'timeclose', ['id' => $choice->id]));
+        $expected = listgrades_review_choice_slots($newtime, \context_course::instance($course->id));
+        $this->assertSame($expected[0], array_column($options, 'text'));
+        $DB->insert_record('choice_answers', (object) [
+            'choiceid' => $choice->id, 'userid' => $student->id, 'optionid' => $options[0]->id, 'timemodified' => time(),
+        ]);
+        $data = $DB->get_record('listgrades', ['id' => $activity->id], '*', MUST_EXIST);
+        $data->instance = $activity->id;
+        $data->coursemodule = $activity->cmid;
+        $data->reviewdate = $newtime + DAYSECS;
+        $data->reschedulereviewchoice = 1;
+        $this->expectException(\moodle_exception::class);
+        listgrades_update_instance($data, null);
+    }
+
+    /**
      * Choice availability uses Choice's own opening and closing dates.
      */
     public function test_review_choice_availability(): void {
@@ -205,6 +360,7 @@ final class lib_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $instance = $this->getDataGenerator()->create_module('listgrades', [
             'course' => $course->id, 'reviewdate' => time() + DAYSECS,
+            'reviewinstructions' => '<p>Bring your <strong>exam</strong>.</p><p>Ask questions.</p>',
         ]);
         $student = $this->getDataGenerator()->create_user(['firstname' => 'Example', 'lastname' => 'Student']);
         $cm = get_coursemodule_from_instance('listgrades', $instance->id, $course->id, false, MUST_EXIST);
@@ -221,6 +377,9 @@ final class lib_test extends \advanced_testcase {
         $PAGE->set_context($context);
         $renderer = $PAGE->get_renderer('mod_listgrades');
         $html = $renderer->reviews_page($cm, $course, $instance, $context, listgrades_get_review_states($instance->id));
+        $this->assertStringContainsString('Bring your <strong>exam</strong>.', $html);
+        $this->assertStringContainsString('Ask questions.', $html);
+        $this->assertLessThan(strpos($html, get_string('reviewlist', 'listgrades')), strpos($html, 'Bring your'));
         $document = new \DOMDocument();
         @$document->loadHTML($html);
         $xpath = new \DOMXPath($document);
@@ -245,6 +404,20 @@ final class lib_test extends \advanced_testcase {
      */
     public function test_activity_chooser_purpose(): void {
         $this->assertSame(MOD_PURPOSE_ADMINISTRATION, listgrades_supports(FEATURE_MOD_PURPOSE));
+    }
+
+    /**
+     * Review instructions preserve safe formatting and remove unsafe HTML.
+     */
+    public function test_format_review_instructions(): void {
+        $this->resetAfterTest();
+        $context = \context_system::instance();
+        $this->assertSame('', listgrades_format_review_instructions(null, $context));
+        $this->assertSame('', listgrades_format_review_instructions(" \n", $context));
+        $html = listgrades_format_review_instructions('<p>First <strong>line</strong></p><script>alert(1)</script>', $context);
+        $this->assertStringContainsString('First <strong>line</strong>', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringNotContainsString('alert(1)', $html);
     }
 
     /**
@@ -1035,6 +1208,14 @@ final class lib_test extends \advanced_testcase {
         $DB->insert_record('listgrades_review', (object) [
             'listgradesid' => $instance->id,
             'userid' => $student->id,
+            'actorid' => $student->id,
+            'action' => 'requested',
+            'comment' => listgrades_serialize_choice_review_source((int) $choicecm->id, 'Original choice'),
+            'timecreated' => 12344,
+        ]);
+        $DB->insert_record('listgrades_review', (object) [
+            'listgradesid' => $instance->id,
+            'userid' => $student->id,
             'actorid' => guest_user()->id,
             'action' => 'teachercommented',
             'comment' => 'Anonymous comment',
@@ -1081,6 +1262,10 @@ final class lib_test extends \advanced_testcase {
         $restoredchoice = $DB->get_record('choice', ['course' => $newcourseid], '*', MUST_EXIST);
         $restoredchoicecm = get_coursemodule_from_instance('choice', $restoredchoice->id, $newcourseid, false, MUST_EXIST);
         $this->assertEquals($restoredchoicecm->id, $restoredinstance->reviewchoicecmid);
+        $history = listgrades_get_review_states($restoredinstance->id, $student->id)[$student->id]['history'];
+        $this->assertSame(['requested', 'teachercommented', 'commented'], array_column($history, 'action'));
+        $source = listgrades_get_choice_review_source($history[0]['comment']);
+        $this->assertSame((int) $restoredchoicecm->id, $source['cmid']);
         $record = $DB->get_record('listgrades_review', [
             'listgradesid' => $restoredinstance->id,
             'action' => 'teachercommented',

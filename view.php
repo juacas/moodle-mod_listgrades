@@ -373,10 +373,11 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
     $reviewurl = new moodle_url('/mod/listgrades/review.php', ['id' => $cm->id]);
     $reviewdate = (int) $listgrades->reviewdate;
     $reviewopen = time() < $reviewdate;
-    $reviewchoice = listgrades_get_review_choice($listgrades);
+    $reviewchoice = listgrades_get_active_review_choice($listgrades);
     $canmanagereviews = has_capability('mod/listgrades:managereviews', $context);
 
     echo $OUTPUT->heading(get_string('reviewsection', 'listgrades'), 3);
+    echo listgrades_format_review_instructions($listgrades->reviewinstructions ?? null, $context);
     if (!$isopen && !has_capability('moodle/course:manageactivities', $context)) {
         echo $OUTPUT->box(get_string('reviewdate', 'listgrades') . ': ' . userdate($reviewdate), 'generalbox');
     }
@@ -444,7 +445,7 @@ if (listgrades_review_is_enabled($listgrades) && (int) $listgrades->reviewdate >
                     $reviewchoice->name,
                     true,
                     ['context' => $reviewchoice->context]
-                ));
+                ), ['class' => 'btn btn-primary']);
             } else {
                 echo html_writer::tag('p', get_string('reviewchoiceunavailable', 'listgrades'));
             }

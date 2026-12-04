@@ -27,6 +27,9 @@ Feature: Review sessions are private to each student
     And the following config values are set as admin:
       | reviewprocess | 1 | listgrades |
     And the following config values are set as admin:
+      | texteditors | textarea |
+      | enableavailability | 0 |
+    And the following config values are set as admin:
       | reviewresponseoptions | I have observations about the review process. | listgrades |
     And the following "activity" exists:
       | activity      | listgrades    |
@@ -34,6 +37,36 @@ Feature: Review sessions are private to each student
       | name          | Grade review  |
       | reviewenabled | 1             |
       | reviewdate    | ##tomorrow##  |
+
+  @javascript
+  Scenario: Activity-specific review instructions appear for students and teachers
+    Given the following config values are set as admin:
+      | defaultreviewinstructions | Default instructions | listgrades |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And the field "Review process instructions" matches value ""
+    And I set the field "Review process instructions" to "Bring your <strong>examination paper</strong>."
+    And I press "Save and display"
+    Then I should see "Bring your examination paper."
+    And ".listgrades-review-instructions strong" "css_element" should exist
+    And I follow "Manage reviews"
+    And I should see "Bring your examination paper."
+    And ".listgrades-review-instructions strong" "css_element" should exist
+    And "Bring your examination paper." "text" should appear before "Review request history" "text"
+    And I log out
+    When I am on the "Grade review" "listgrades activity" page logged in as student1
+    Then I should see "Bring your examination paper."
+
+  @javascript
+  Scenario: New activities start with the configured default review instructions
+    Given the following config values are set as admin:
+      | defaultreviewinstructions | Default instructions | listgrades |
+    And I am on the "Course 1" "course" page logged in as admin
+    And I turn editing mode on
+    When I add a "Grades publication" to section "1" using the activity chooser
+    And I expand all fieldsets
+    And I set the field "Enable the review process for this activity" to "1"
+    Then the field "Review process instructions" matches value "Default instructions"
 
   @javascript
   Scenario: The teacher can open the currently selected choice
@@ -44,10 +77,43 @@ Feature: Review sessions are private to each student
     When I am on the "Grade review" "listgrades activity editing" page logged in as admin
     And I expand all fieldsets
     And I set the field "Manage reservations with a choice activity" to "1"
+    And "Create a review booking choice" "button" should be visible
     And I set the field "Choice activity for reservations" to "First appointments"
+    And "Create a review booking choice" "button" should not be visible
+    And "#listgrades-review-choice-link[target='_blank'][rel~='noopener']" "css_element" should be visible
     And I set the field "Choice activity for reservations" to "Second appointments"
-    And I follow "Open choice activity"
-    Then I should see "Second appointments"
+    And "Open choice activity in a new tab" "link" should be visible
+    And I set the field "Choice activity for reservations" to "Choose"
+    Then "Create a review booking choice" "button" should be visible
+    And "Open choice activity in a new tab" "link" should not be visible
+
+  @javascript
+  Scenario: Pressing Enter in the activity name saves and displays instead of creating a choice
+    Given the following "activity" exists:
+      | activity | choice              |
+      | course   | C1                  |
+      | name     | Review appointments |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I set the field "Name" to "Final exam"
+    When I press key "13" in the field "Name"
+    Then I should see "Rename the linked choice activity to"
+    And I press "Yes"
+    Then I should see "Final exam"
+
+  @javascript
+  Scenario: Creating a review choice still saves and returns to the course
+    Given I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    When I press "Create a review booking choice"
+    Then I should see "four half-hour review slots"
+    And I should see "each limited to three students"
+    And I should see "Anonymous results and available spaces"
+    And I press "Create"
+    Then I should see "Review booking for Grade review"
 
   @javascript
   Scenario: A teacher is warned before creating a choice with an existing title
@@ -63,6 +129,88 @@ Feature: Review sessions are private to each student
     And I press "Cancel"
 
   @javascript
+  Scenario: Offer to rename the linked choice after changing the activity name
+    Given the following "activity" exists:
+      | activity | choice              |
+      | course   | C1                  |
+      | name     | Review appointments |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I press "Save and return to course"
+    And I am on the "Grade review" "listgrades activity editing" page
+    And I set the field "Name" to "Final exam"
+    When I press "Save and return to course"
+    Then I should see "Rename the linked choice activity to"
+    And I should see "Review booking for Final exam"
+    And I press "Yes"
+    And I should see "Review booking for Final exam"
+
+  @javascript
+  Scenario: Declining the rename saves the new List Grades name and keeps the choice name
+    Given the following "activity" exists:
+      | activity | choice              |
+      | course   | C1                  |
+      | name     | Review appointments |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I press "Save and return to course"
+    And I am on the "Grade review" "listgrades activity editing" page
+    And I set the field "Name" to "Final exam"
+    When I press "Save and return to course"
+    Then I should see "Rename the linked choice activity to"
+    And I click on "[data-action='cancel']" "css_element" in the "Rename review booking" "dialogue"
+    And I should see "Final exam"
+    And I should see "Review appointments"
+    And I should not see "Review booking for Final exam"
+
+  @javascript
+  Scenario: Offer to regenerate unanswered review slots after changing the review date
+    Given the following "activity" exists:
+      | activity | choice              |
+      | course   | C1                  |
+      | name     | Review appointments |
+      | option   | Old slot, Other     |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I press "Save and return to course"
+    And I am on the "Grade review" "listgrades activity editing" page
+    And I set the field "id_reviewdate_year" to "2031"
+    When I press "Save and return to course"
+    Then I should see "Replace all options in the linked choice"
+    And I press "Yes"
+    And I am on the "Review appointments" "choice activity" page
+    And I should not see "Old slot"
+
+  @javascript
+  Scenario: Changing the review time explains why an answered choice cannot be rescheduled
+    Given the following "activity" exists:
+      | activity | choice              |
+      | course   | C1                  |
+      | name     | Review appointments |
+      | option   | Slot 1, Slot 2      |
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I expand all fieldsets
+    And I set the field "Manage reservations with a choice activity" to "1"
+    And I set the field "Choice activity for reservations" to "Review appointments"
+    And I press "Save and return to course"
+    And I am on the "Review appointments" "choice activity" page logged in as student1
+    And I choose "Slot 1" from "Review appointments" choice activity
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I set the field "id_reviewdate_hour" to "12"
+    And I set the field "id_reviewdate_year" to "2031"
+    When I press "Save and return to course"
+    Then I should see "The linked choice has responses, so its review slots cannot be regenerated."
+    And I click on "OK" "button" in the "Update review time slots" "dialogue"
+    And I am on the "Review appointments" "choice activity" page logged in as student1
+    And I should see "Slot 1"
+
+  @javascript
   Scenario: Late choice reservations and cancellations are recorded as late
     Given the following "activity" exists:
       | activity    | choice              |
@@ -72,7 +220,6 @@ Feature: Review sessions are private to each student
       | option      | Slot 1, Slot 2      |
     And I am on the "Grade review" "listgrades activity editing" page logged in as admin
     And I expand all fieldsets
-    And I set the field "Select/deselect all grades" to "1"
     And I set the field "Manage reservations with a choice activity" to "1"
     And I set the field "Choice activity for reservations" to "Review appointments"
     And I set the field "id_reviewdate_year" to "2020"
@@ -87,7 +234,7 @@ Feature: Review sessions are private to each student
     And I should see "Request cancelled (Late)"
 
   @javascript
-  Scenario: Students can open a closed review choice after the review date
+  Scenario: Students request reviews directly after the linked choice has closed
     Given the following "activity" exists:
       | activity  | choice              |
       | course    | C1                  |
@@ -95,15 +242,20 @@ Feature: Review sessions are private to each student
       | timeclose | ##yesterday##       |
     And I am on the "Grade review" "listgrades activity editing" page logged in as admin
     And I expand all fieldsets
-    And I set the field "Select/deselect all grades" to "1"
     And I set the field "Manage reservations with a choice activity" to "1"
     And I set the field "Choice activity for reservations" to "Review appointments"
-    And I set the field "id_reviewdate_year" to "2020"
     And I press "Save and return to course"
     When I am on the "Grade review" "listgrades activity" page logged in as student1
-    Then I should see "This choice closed on"
-    And "Review appointments" "link" should exist
-    And I should not see "Use the following choice activity to request or cancel"
+    Then I should not see "Use the following choice activity to request or cancel"
+    And ".listgrades-review-student a[href*='/mod/choice/view.php']" "css_element" should not exist
+    And I press "Request a review"
+    And I should see "Your review request has been recorded"
+    And I am on the "Grade review" "listgrades activity editing" page logged in as admin
+    And I press "Save and return to course"
+    And I am on the "Grade review" "listgrades activity" page logged in as student1
+    And I should see "Your review request has been recorded"
+    And I press "Cancel review request"
+    And I should see "Your review request was cancelled"
 
   @javascript
   Scenario: Students can request and cancel directly after the linked choice is deleted
@@ -113,7 +265,6 @@ Feature: Review sessions are private to each student
       | name     | Review appointments |
     And I am on the "Grade review" "listgrades activity editing" page logged in as admin
     And I expand all fieldsets
-    And I set the field "Select/deselect all grades" to "1"
     And I set the field "Manage reservations with a choice activity" to "1"
     And I set the field "Choice activity for reservations" to "Review appointments"
     And I press "Save and return to course"

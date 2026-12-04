@@ -126,7 +126,7 @@ Para simular el paso del tiempo, un profesor puede editar la fecha de revisión 
 
 1. Existiendo una Consulta con el título que se propone, pulsa de nuevo el botón de creación en la configuración de List Grades.
 2. Comprueba el aviso de nombre duplicado y cancela; verifica que no se ha creado otra actividad.
-3. Selecciona una Consulta existente y pulsa **Abrir consulta**; cambia la selección y comprueba que el enlace apunta a la nueva actividad seleccionada.
+3. Selecciona una Consulta existente y comprueba que desaparece el botón de creación y aparece **Abrir la consulta en otra pestaña**. Ábrela y verifica la actividad en la nueva pestaña; cambia la selección y comprueba que el botón apunta a la nueva actividad. Borra la selección y verifica que vuelve a aparecer el botón de creación.
 
 **Resultado esperado:** el aviso permite decidir si se continúa o se cancela. El enlace corresponde a la Consulta seleccionada y el selector no incluye actividades eliminadas o en proceso de eliminación.
 
@@ -153,7 +153,7 @@ Para simular el paso del tiempo, un profesor puede editar la fecha de revisión 
 2. Para probar acciones tardías, configura una Consulta que siga aceptando cambios después de la fecha de revisión de List Grades. Selecciona y después elimina una respuesta, según permita Consulta.
 3. Oculta la Consulta al estudiante y comprueba el tratamiento del enlace y del nombre de la Consulta en el historial. Finalmente, elimina la Consulta en el curso de pruebas y vuelve a List Grades.
 
-**Resultado esperado:** List Grades informa de la apertura o cierre y conserva el enlace a la Consulta visible. Las solicitudes o anulaciones aceptadas después de la fecha de revisión se registran como **Fuera de plazo**. Una Consulta oculta no se trata como eliminada: el estudiante recibe el aviso de que no está disponible y no se expone su nombre si no puede verla. Si se elimina o está en proceso de eliminación, deja de ofrecerse como vinculada y el estudiante puede solicitar directamente en List Grades.
+**Resultado esperado:** antes de que abra una Consulta visible, List Grades indica su fecha de apertura y mantiene el enlace. Una vez pasado el cierre de respuestas, el estudiante utiliza la solicitud directa en List Grades; sus acciones directas se conservan tras la sincronización. Las solicitudes o anulaciones aceptadas después de la fecha de revisión se registran como **Fuera de plazo**. Una Consulta oculta no se trata como eliminada: el estudiante recibe el aviso de que no está disponible y no se expone su nombre si no puede verla. Si se elimina o está en proceso de eliminación, el estudiante puede solicitar directamente en List Grades.
 
 ## 5. Trazabilidad y operaciones de administración
 

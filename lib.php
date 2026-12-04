@@ -273,6 +273,26 @@ function listgrades_update_instance($data, $mform) {
     global $CFG, $DB;
     require_once("$CFG->libdir/resourcelib.php");
 
+    $previous = $DB->get_record('listgrades', ['id' => $data->instance], '*', MUST_EXIST);
+    $renamereviewchoice = !empty($data->renamereviewchoice) && empty($data->createreviewchoice) &&
+        $previous->name !== $data->name && !empty($data->reviewenabled) && !empty($data->reviewchoicecmid);
+    $reschedulereviewchoice = !empty($data->reschedulereviewchoice) && empty($data->createreviewchoice) &&
+        (int) $previous->reviewdate !== (int) $data->reviewdate && !empty($data->reviewdate) &&
+        !empty($data->reviewenabled) && !empty($data->reviewchoicecmid);
+    $choice = null;
+    if ($renamereviewchoice || $reschedulereviewchoice) {
+        $choice = listgrades_get_review_choice((object) [
+            'course' => $previous->course,
+            'reviewchoicecmid' => $data->reviewchoicecmid,
+        ]);
+        if ($choice) {
+            require_capability('moodle/course:manageactivities', $choice->context);
+            if ($reschedulereviewchoice && $DB->record_exists('choice_answers', ['choiceid' => $choice->instance])) {
+                throw new moodle_exception('reviewchoicehasanswers', 'listgrades');
+            }
+        }
+    }
+
     if (!empty($data->createreviewchoice)) {
         if (!$mform || !listgrades_review_is_enabled($data) || empty($data->reviewusechoice) || empty($data->reviewdate)) {
             throw new moodle_exception('reviewinvalidaction', 'listgrades');
@@ -283,7 +303,8 @@ function listgrades_update_instance($data, $mform) {
         require_capability('mod/choice:addinstance', $coursecontext);
     }
 
-    $transaction = !empty($data->createreviewchoice) ? $DB->start_delegated_transaction() : null;
+    $transaction = (!empty($data->createreviewchoice) || $renamereviewchoice || $reschedulereviewchoice)
+        ? $DB->start_delegated_transaction() : null;
     $cmid        = $data->coursemodule;
     $draftitemid = $data->signature['itemid'];
 
@@ -321,6 +342,13 @@ function listgrades_update_instance($data, $mform) {
         listgrades_create_review_choice($instance, $context);
     } else if (isset($data->reviewchoicecmid) && !empty($instance->reviewenabled) && !empty($instance->reviewchoicecmid)) {
         listgrades_sync_choice_reservations($instance, $context);
+    }
+    if ($choice && $renamereviewchoice && (int) $instance->reviewchoicecmid === (int) $choice->id) {
+        require_once($CFG->dirroot . '/course/lib.php');
+        set_coursemodule_name($choice->id, get_string('reviewchoicename', 'listgrades', $instance->name));
+    }
+    if ($choice && $reschedulereviewchoice && (int) $instance->reviewchoicecmid === (int) $choice->id) {
+        listgrades_reschedule_review_choice($choice, (int) $instance->reviewdate, (int) $previous->reviewdate);
     }
     if ($transaction) {
         $transaction->allow_commit();

@@ -46,7 +46,9 @@ require_sesskey();
 if (!listgrades_review_is_enabled($listgrades)) {
     throw new moodle_exception('reviewinvalidaction', 'listgrades');
 }
-if (in_array($action, ['request', 'cancel'], true) && listgrades_get_review_choice($listgrades)) {
+$linkedchoice = listgrades_get_review_choice($listgrades);
+$directfallback = $linkedchoice && listgrades_review_choice_is_closed($linkedchoice);
+if (in_array($action, ['request', 'cancel'], true) && $linkedchoice && !$directfallback) {
     throw new moodle_exception('reviewinvalidaction', 'listgrades');
 }
 
@@ -97,11 +99,13 @@ try {
         }
     } else if ($action === 'request' && empty($state['active'])) {
         $eventaction = 'requested';
+        $comment = $directfallback ? 'reviewdirect:' . $linkedchoice->id : null;
     } else if (
         $action === 'cancel' && $now < $reviewdate && !empty($state['active']) &&
         ($state['lastaction'] ?? '') === 'requested'
     ) {
         $eventaction = 'cancelled';
+        $comment = $directfallback ? 'reviewdirect:' . $linkedchoice->id : null;
     } else if (
         $now >= $reviewdate && !empty($state['active']) &&
         ($state['lastaction'] ?? '') === 'requested' && $action === 'complete'

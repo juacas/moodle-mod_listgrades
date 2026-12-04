@@ -224,6 +224,14 @@ class mod_listgrades_mod_form extends moodleform_mod {
             $mform->addElement('advcheckbox', 'reviewenabled', get_string('reviewenabled', 'listgrades'));
             $mform->addHelpButton('reviewenabled', 'reviewenabled', 'listgrades');
             $mform->setDefault('reviewenabled', 0);
+            $mform->addElement('editor', 'reviewinstructionseditor', get_string('reviewinstructions', 'listgrades'), null, [
+                'maxfiles' => 0, 'context' => $this->context, 'changeformat' => 0,
+            ]);
+            $mform->setType('reviewinstructionseditor', PARAM_RAW);
+            $mform->setDefault('reviewinstructionseditor', [
+                'text' => $config->defaultreviewinstructions ?? '', 'format' => FORMAT_HTML,
+            ]);
+            $mform->hideIf('reviewinstructionseditor', 'reviewenabled', 'notchecked');
             $choices = listgrades_get_course_review_choices((int) $course->id);
             $options = [0 => get_string('choose')];
             foreach ($choices as $choice) {
@@ -233,10 +241,19 @@ class mod_listgrades_mod_form extends moodleform_mod {
             $mform->addHelpButton('reviewusechoice', 'reviewusechoice', 'listgrades');
             $mform->hideIf('reviewusechoice', 'reviewenabled', 'notchecked');
             $mform->addElement('select', 'reviewchoicecmid', get_string('reviewchoice', 'listgrades'), $options);
+            $mform->addElement('hidden', 'renamereviewchoice', 0);
+            $mform->setType('renamereviewchoice', PARAM_INT);
+            $mform->addElement('hidden', 'reschedulereviewchoice', 0);
+            $mform->setType('reschedulereviewchoice', PARAM_INT);
             $mform->hideIf('reviewchoicecmid', 'reviewenabled', 'notchecked');
             $mform->hideIf('reviewchoicecmid', 'reviewusechoice', 'notchecked');
             $selectedchoiceid = (int) ($this->current->reviewchoicecmid ?? 0);
-            $linkattributes = ['id' => 'listgrades-review-choice-link'];
+            $linkattributes = [
+                'id' => 'listgrades-review-choice-link',
+                'class' => 'btn btn-secondary',
+                'target' => '_blank',
+                'rel' => 'noopener noreferrer',
+            ];
             if (!isset($options[$selectedchoiceid]) || !$selectedchoiceid) {
                 $linkattributes['hidden'] = 'hidden';
             }
@@ -248,19 +265,49 @@ class mod_listgrades_mod_form extends moodleform_mod {
             $mform->addElement('static', 'reviewchoicelink', '', $choicelink);
             $mform->hideIf('reviewchoicelink', 'reviewenabled', 'notchecked');
             $mform->hideIf('reviewchoicelink', 'reviewusechoice', 'notchecked');
+            $mform->hideIf('reviewchoicelink', 'reviewchoicecmid', 'eq', 0);
             $coursecontext = context_course::instance($course->id);
             if (
                 has_capability('mod/choice:addinstance', $coursecontext) &&
                     has_capability('moodle/course:manageactivities', $coursecontext)
             ) {
-                $mform->addElement('submit', 'createreviewchoice', get_string('reviewcreatechoice', 'listgrades'), [
+                $mform->addElement('hidden', 'createreviewchoice', 0);
+                $mform->setType('createreviewchoice', PARAM_INT);
+                $mform->addElement('button', 'createreviewchoicebutton', get_string('reviewcreatechoice', 'listgrades'), [
                     'class' => 'btn btn-secondary',
                 ]);
-                $mform->hideIf('createreviewchoice', 'reviewenabled', 'notchecked');
-                $mform->hideIf('createreviewchoice', 'reviewusechoice', 'notchecked');
+                $mform->hideIf('createreviewchoicebutton', 'reviewenabled', 'notchecked');
+                $mform->hideIf('createreviewchoicebutton', 'reviewusechoice', 'notchecked');
+                $mform->hideIf('createreviewchoicebutton', 'reviewchoicecmid', 'neq', 0);
             }
-            $PAGE->requires->js_call_amd('mod_listgrades/create_review_choice', 'init', [[
+            $answeredchoices = array_flip($DB->get_fieldset_sql(
+                'SELECT DISTINCT a.choiceid FROM {choice_answers} a JOIN {choice} c ON c.id = a.choiceid WHERE c.course = ?',
+                [$course->id]
+            ));
+            $editablechoices = array_filter($choices, static fn($choice) =>
+                has_capability('moodle/course:manageactivities', $choice->context));
+            $choiceconfig = [
                     'existing' => !empty($this->current->instance),
+                    'originalname' => $this->current->name ?? '',
+                    'renameablechoices' => array_values(array_map(
+                        static fn($choice) => (int) $choice->id,
+                        $editablechoices
+                    )),
+                    'reschedulechoices' => array_values(array_map(
+                        static fn($choice) => (int) $choice->id,
+                        array_filter($editablechoices, static fn($choice) => !isset($answeredchoices[$choice->instance]))
+                    )),
+                    'answeredchoices' => array_values(array_map(
+                        static fn($choice) => (int) $choice->id,
+                        array_filter($editablechoices, static fn($choice) => isset($answeredchoices[$choice->instance]))
+                    )),
+                    'hasanswers' => get_string('reviewchoicehasanswers', 'listgrades'),
+                    'rescheduleheading' => get_string('reviewchoicerescheduleheading', 'listgrades'),
+                    'rescheduleconfirm' => get_string('reviewchoicerescheduleconfirm', 'listgrades'),
+                    'renameheading' => get_string('reviewchoicerenameheading', 'listgrades'),
+                    'renameconfirm' => get_string('reviewchoicerenameconfirm', 'listgrades', '__CHOICE_NAME__'),
+                    'yes' => get_string('yes'),
+                    'no' => get_string('no'),
                     'choiceurl' => (new moodle_url('/mod/choice/view.php'))->out(false),
                     'titletemplate' => get_string('reviewchoicename', 'listgrades', '__LISTGRADES_NAME__'),
                     'confirm' => get_string('reviewchoiceconfirm', 'listgrades', '__CHOICE_NAME__'),
@@ -278,7 +325,13 @@ class mod_listgrades_mod_form extends moodleform_mod {
                     'create' => get_string('create'),
                     'cancel' => get_string('cancel'),
                     'ok' => get_string('ok'),
-            ]]);
+            ];
+            $mform->addElement('html', html_writer::tag('div', '', [
+                'id' => 'listgrades-review-choice-config',
+                'data-config' => json_encode($choiceconfig, JSON_THROW_ON_ERROR),
+                'hidden' => 'hidden',
+            ]));
+            $PAGE->requires->js_call_amd('mod_listgrades/create_review_choice', 'init');
         }
 
         $this->standard_coursemodule_elements();
@@ -309,6 +362,9 @@ class mod_listgrades_mod_form extends moodleform_mod {
         }
 
         if ($this->current->instance) {
+            $defaultvalues['reviewinstructionseditor'] = [
+                'text' => $defaultvalues['reviewinstructions'] ?? '', 'format' => FORMAT_HTML,
+            ];
             $draftitemid = file_get_submitted_draft_itemid('signature');
             $defaultvalues['signature']['format'] = $defaultvalues['footerformat'];
 
@@ -365,6 +421,13 @@ class mod_listgrades_mod_form extends moodleform_mod {
         parent::data_postprocessing($data);
 
         $grades = (array) ($data->gradeitems ?? []);
+        if (isset($data->reviewinstructionseditor)) {
+            $editor = $data->reviewinstructionseditor;
+            $data->reviewinstructions = (int) $editor['format'] === (int) FORMAT_HTML
+                ? $editor['text']
+                : format_text($editor['text'], $editor['format'], ['context' => $this->context, 'filter' => false]);
+            unset($data->reviewinstructionseditor);
+        }
         $feedback = (array) ($data->feedbackitems ?? []);
         $data->items = listgrades_build_item_selection($this->gradeitemids, $grades, $feedback);
         if (($config = get_config('listgrades', 'reviewprocess')) === '1' || $config === 1) {
@@ -400,7 +463,7 @@ class mod_listgrades_mod_form extends moodleform_mod {
             $errors['reviewdate'] = get_string('reviewdaterequired', 'listgrades');
         }
         if (!empty($data['createreviewchoice']) && empty($this->current->instance)) {
-            $errors['createreviewchoice'] = get_string('reviewchoicesavefirst', 'listgrades');
+            $errors['createreviewchoicebutton'] = get_string('reviewchoicesavefirst', 'listgrades');
         }
         if (!empty($data['reviewenabled']) && !empty($data['reviewusechoice']) && empty($data['createreviewchoice'])) {
             $choice = listgrades_get_review_choice((object) [

@@ -126,7 +126,7 @@ To simulate the passage of time, a teacher can edit the review date and set it i
 
 1. With a Choice already using the proposed title, press the creation button again in the List Grades settings.
 2. Check the duplicate-name warning and cancel; verify that no additional activity was created.
-3. Select an existing Choice and press **Open choice activity**; change the selection and check that the link points to the newly selected activity.
+3. Select an existing Choice and check that **Create a review booking choice** disappears and **Open choice activity in a new tab** appears. Open it and verify the activity in the new tab; change the selection and check that the button points to the newly selected activity. Clear the selection and verify that the create button returns.
 
 **Expected result:** the warning lets the teacher continue or cancel. The link matches the selected Choice, and the selector excludes activities that have been deleted or are being deleted.
 
@@ -153,7 +153,7 @@ To simulate the passage of time, a teacher can edit the review date and set it i
 2. To test late actions, configure a Choice that accepts changes after the List Grades review date. Select and then remove a response, as allowed by Choice.
 3. Hide the Choice from the student and check how its link and name are handled in the history. Finally, delete the Choice in the test course and return to List Grades.
 
-**Expected result:** List Grades reports the opening or closing time and retains the link to a visible Choice. Requests or cancellations accepted after the review date are recorded as **Late**. A hidden Choice is not treated as deleted: the student sees an unavailable notice and its name is not exposed if they cannot view it. If it is deleted or being deleted, it is no longer treated as linked and the student can request a review directly in List Grades.
+**Expected result:** before a visible Choice opens, List Grades reports its opening time and retains the link. Once the response deadline has passed, students use the direct List Grades request flow; their direct actions remain intact after synchronisation. Requests or cancellations accepted after the review date are recorded as **Late**. A hidden Choice is not treated as deleted: the student sees an unavailable notice and its name is not exposed if they cannot view it. If it is deleted or being deleted, students can request a review directly in List Grades.
 
 ## 5. Audit trail and administration
 
