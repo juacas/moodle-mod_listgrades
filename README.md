@@ -85,10 +85,22 @@ When Activity Rescheduler (`local_reschedule`) is installed, teachers can edit t
 
 ## Installation
 
+### Moodle plugin installation
+
 1. Download the plugin ZIP file from the [Moodle Plugins Directory](https://moodle.org/plugins/) or GitHub repository.
 2. Upload the ZIP file to the Moodle plugins directory.
 3. Install the plugin via the Moodle administrator interface.
 4. Configure the plugin settings to align with your institution's privacy and transparency requirements.
+
+### Composer installation
+
+For a Composer-managed Moodle site, install a release containing `composer.json` from the project root:
+
+```bash
+composer require juacas/moodle-mod_listgrades
+```
+
+The project must allow the `moodle/composer-installer` Composer plugin; it installs List Grades in Moodle's `mod/listgrades` directory. Complete the installation through Moodle's administration interface or upgrade CLI. Moodle 5.2 introduced native Composer-based plugin management; the manual installation method remains available for earlier Moodle versions. Composer obtains release versions from Git tags, while `version.php` remains the authoritative source for Moodle's plugin upgrade checks.
 
 ## Usage
 
