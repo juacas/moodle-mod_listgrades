@@ -221,6 +221,7 @@ class renderer extends \plugin_renderer_base {
             $tablehtml = $this->output->notification(get_string('reviewnone', 'listgrades'), 'notifymessage');
         }
         return $this->render_from_template('mod_listgrades/reviews', [
+            'instructions' => listgrades_format_review_instructions($instance->reviewinstructions ?? null, $context),
             'heading' => $this->output->heading(get_string('reviewlist', 'listgrades')),
             'datebox' => $this->output->box(
                 get_string('reviewdate', 'listgrades') . ': ' . userdate($instance->reviewdate),

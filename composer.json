@@ -1,0 +1,33 @@
+{
+    "name": "juacas/moodle-mod_listgrades",
+    "description": "Publish selected Moodle grades with privacy-aware statistics and a traceable review workflow.",
+    "type": "moodle-mod",
+    "license": "GPL-3.0-or-later",
+    "keywords": [
+        "moodle",
+        "moodle-plugin",
+        "grades",
+        "privacy",
+        "review"
+    ],
+    "homepage": "https://juacas.github.io/moodle-mod_listgrades/",
+    "authors": [
+        {
+            "name": "Juan Pablo de Castro",
+            "email": "juanpablo.decastro@uva.es",
+            "role": "Developer and maintainer"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/juacas/moodle-mod_listgrades/issues",
+        "source": "https://github.com/juacas/moodle-mod_listgrades"
+    },
+    "require": {
+        "php": ">=8.1",
+        "moodle/moodle": ">=4.1 <6.0",
+        "moodle/composer-installer": "^1.0"
+    },
+    "extra": {
+        "installer-name": "listgrades"
+    }
+}

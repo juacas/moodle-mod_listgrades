@@ -130,9 +130,11 @@ class restore_listgrades_activity_structure_step extends restore_activity_struct
         $data = (object) $data;
         $userid = $this->get_mappingid('user', $data->userid);
         $actorid = !empty($data->actoranonymous) ? guest_user()->id : $this->get_mappingid('user', $data->actorid);
-        if (!$userid || !$actorid) {
+        if (!$userid) {
             return;
         }
+        // Keep the student's evidence even when its author cannot be restored.
+        $actorid = $actorid ?: guest_user()->id;
         $newid = $DB->insert_record('listgrades_review', (object) [
             'listgradesid' => $this->get_new_parentid('listgrades'),
             'userid' => $userid,
@@ -158,12 +160,35 @@ class restore_listgrades_activity_structure_step extends restore_activity_struct
      * Remap the choice after all course activities have been restored.
      */
     protected function after_restore() {
-        global $DB;
+        global $DB, $CFG;
+        require_once($CFG->dirroot . '/mod/listgrades/locallib.php');
         if ($this->oldchoicecmid) {
             $newcmid = (int) $this->get_mappingid('course_module', $this->oldchoicecmid);
             if ($newcmid && get_coursemodule_from_id('choice', $newcmid, $this->get_courseid())) {
                 $DB->set_field('listgrades', 'reviewchoicecmid', $newcmid, ['id' => $this->task->get_activityid()]);
             }
+        }
+        // Source module ids belong to the backup site and must never be treated as local ids.
+        $records = $DB->get_records('listgrades_review', ['listgradesid' => $this->task->get_activityid()], 'id ASC');
+        foreach ($records as $record) {
+            if (!in_array($record->action, ['requested', 'cancelled'], true)) {
+                continue;
+            }
+            $late = listgrades_review_action_is_late($record->comment);
+            $comment = $late ? substr($record->comment, strlen('reviewlate:')) : ($record->comment ?? '');
+            $source = listgrades_get_choice_review_source($record->comment);
+            if ($source) {
+                $mappedid = (int) $this->get_mappingid('course_module', $source['cmid']);
+                $source['cmid'] = $mappedid && get_coursemodule_from_id('choice', $mappedid, $this->get_courseid())
+                    ? $mappedid : 0;
+                $comment = 'choice:' . json_encode($source, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            } else if (preg_match('/^reviewdirect:(\d+)$/', $comment, $matches)) {
+                $mappedid = (int) $this->get_mappingid('course_module', (int) $matches[1]);
+                $comment = 'reviewdirect:' . $mappedid;
+            } else {
+                continue;
+            }
+            $DB->set_field('listgrades_review', 'comment', ($late ? 'reviewlate:' : '') . $comment, ['id' => $record->id]);
         }
     }
 }

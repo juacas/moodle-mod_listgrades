@@ -52,6 +52,7 @@ class backup_listgrades_activity_structure_step extends backup_activity_structur
             'opendate',
             'closedate',
             'reviewenabled',
+            'reviewinstructions',
             'reviewdate',
             'reviewchoicecmid',
             'timemodified']
@@ -66,7 +67,7 @@ class backup_listgrades_activity_structure_step extends backup_activity_structur
             $reviewactions->add_child($reviewaction);
             $reviewaction->set_source_sql(
                 'SELECT r.*, CASE WHEN r.actorid = :anonymousid THEN 1 ELSE 0 END AS actoranonymous
-                   FROM {listgrades_review} r WHERE r.listgradesid = :listgradesid',
+                   FROM {listgrades_review} r WHERE r.listgradesid = :listgradesid ORDER BY r.id ASC',
                 ['anonymousid' => ['sqlparam' => guest_user()->id], 'listgradesid' => backup::VAR_PARENTID]
             );
             $reviewaction->annotate_ids('user', 'userid');

@@ -35,21 +35,6 @@ if ($ADMIN->fulltree) {
         1
     ));
 
-    $settings->add(new admin_setting_configcheckbox(
-        'listgrades/reviewprocess',
-        get_string('reviewprocess', 'listgrades'),
-        get_string('reviewprocess_help', 'listgrades'),
-        0
-    ));
-
-    $settings->add(new admin_setting_configtextarea(
-        'listgrades/reviewresponseoptions',
-        get_string('reviewresponseoptions', 'listgrades'),
-        get_string('reviewresponseoptions_help', 'listgrades'),
-        listgrades_default_review_response_options(),
-        PARAM_RAW
-    ));
-
     // Modedit defaults.
     // Add the activity defaults section to the settings page.
     $settings->add(new admin_setting_heading(
@@ -142,6 +127,32 @@ if ($ADMIN->fulltree) {
         get_string('privacyconditions', 'listgrades'),
         get_string('privacyconditions_help', 'listgrades'),
         1
+    ));
+
+    $settings->add(new admin_setting_heading(
+        'listgrades/reviewsettings',
+        get_string('reviewsettings', 'listgrades'),
+        ''
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'listgrades/reviewprocess',
+        get_string('reviewprocess', 'listgrades'),
+        get_string('reviewprocess_help', 'listgrades'),
+        0
+    ));
+    $settings->add(new admin_setting_confightmleditor(
+        'listgrades/defaultreviewinstructions',
+        get_string('defaultreviewinstructions', 'listgrades'),
+        get_string('defaultreviewinstructions_help', 'listgrades'),
+        '',
+        PARAM_RAW
+    ));
+    $settings->add(new admin_setting_configtextarea(
+        'listgrades/reviewresponseoptions',
+        get_string('reviewresponseoptions', 'listgrades'),
+        get_string('reviewresponseoptions_help', 'listgrades'),
+        listgrades_default_review_response_options(),
+        PARAM_RAW
     ));
 
     $settings->add(new admin_setting_heading(
