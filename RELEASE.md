@@ -1,13 +1,15 @@
-# List Grades v1.2.2
+# List Grades v1.2.3
 
-## Easier review appointments
+## Review appointments, better connected
 
-- Create and link a Choice activity directly from List Grades settings, with ready-made appointment slots and an explanatory description.
-- Students can open the linked Choice from their report and see when it is unavailable. If it is removed, they can request their review directly in List Grades.
-- Review requests and cancellations after the review date are recorded as late, including those received through Choice when it accepts responses.
+- Create a linked Choice with ready-made review slots and see its proposed contents before confirming.
+- Open the linked Choice from the activity settings and keep its name in step with List Grades when you choose to do so.
+- When the review date changes, optionally regenerate the Choice's slots if it has no responses. Existing responses are protected from this change.
+- When the Choice closes or is removed, students can request a review directly in List Grades; late requests are clearly identified.
 
-## More reliable grade publishing
+## Clearer, more reliable reviews
 
-- Students can see their own published grades even when separate groups are enabled and they do not belong to a group.
-- Statistics use the student's group in separate-group courses and all graded students in visible-group or no-group courses.
-- The selected grade-item summary now shows one badge per item.
+- Add rich-text review instructions to each activity, with a configurable site-wide default.
+- Keep review conversations and their provenance across requests, cancellations and course backups.
+- Use new English and Spanish manual testing guides to check the review workflow.
+- Install the plugin with Composer in supported Composer-managed Moodle sites.
