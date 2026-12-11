@@ -69,7 +69,7 @@ Administrators can also set default rich-text review instructions for new activi
 
 Teachers can optionally manage reservations through a Choice activity in the same course. A student's first answer creates a review request; removing all answers cancels it. Changing an option or removing only one of several answers does not cancel the request. When saving a linked choice, existing responses are synchronised; the earliest available modification time is used for each new request, because Choice stores modification times rather than original response times. Pending requests without an answer are cancelled, while completed reviews are preserved. Requests and cancellations made after the review date are recorded as late, provided the Choice activity accepts the change. The link is restored when both activities are included in a course backup.
 
-After saving a List Grades activity with a review date, teachers can create and link a Choice from its settings. The new activity is placed in the same course section and comes with four half-hour slots and a later option. Its response deadline is the review date; teachers can change the options and availability in Choice. Students see a link to the linked Choice and an availability notice when applicable. If the Choice is closed, deleted or being deleted, students can request a review directly in List Grades instead. Direct actions after Choice closes remain recorded when reservations are synchronised later.
+After saving a List Grades activity with a review date, teachers can create and link a Choice from its settings. The confirmation describes the proposed activity. It is placed in the same course section with four half-hour slots for three students each and a later option limited to the number of enrolled students. Its response deadline is the review date; anonymous results and available spaces are visible to students. Teachers can change the options and availability in Choice and open the linked activity in a new tab from the settings form. Students see a link to the linked Choice and an availability notice when applicable. If the Choice is closed, deleted or being deleted, students can request a review directly in List Grades instead. Direct actions after Choice closes remain recorded when reservations are synchronised later.
 
 When a teacher changes the List Grades name, the form offers to rename the linked Choice, including when it already has responses. If the review date or time changes and the Choice has no responses, the form separately offers to replace its options with the standard review slots. This resets the option limits; if the Choice deadline still matches the previous review date, it moves to the new date as well. If the Choice has responses, the form explains why its options cannot be regenerated. Close the Choice to responses while changing its slots: Moodle's Choice submission does not share a lock with this operation, so a concurrent submission cannot be excluded solely by the empty-response check.
 
@@ -111,6 +111,8 @@ The project must allow the `moodle/composer-installer` Composer plugin; it insta
 5. Select the publication time window.
 6. Set the header, footer and group mode.
 7. The grades are published according to the privacy policy configured by the institution.
+
+For detailed review-workflow checks, see the [English](tests/MANUAL_REVIEW_TESTS_en.md) and [Spanish](tests/MANUAL_REVIEW_TESTS_es.md) manual test guides.
 
 ## Configuration
 

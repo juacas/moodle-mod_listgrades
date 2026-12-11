@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.2.3 (2026-12-11)
+
+Changes since [v1.2.2](https://github.com/juacas/moodle-mod_listgrades/compare/v1.2.2...v1.2.3).
+
+### Added
+
+- Rich-text review instructions with an administrator-defined default and an activity-specific editor.
+- Composer package metadata and installation instructions for Composer-managed Moodle sites.
+- English and Spanish manual test guides for the review workflow.
+
+### Improved
+
+- Offer to rename the linked Choice when the List Grades activity name changes, and to regenerate unanswered appointment slots when the review date changes.
+- Describe the proposed booking slots and settings before creating a Choice, and provide a link to the selected activity from the settings form.
+- Allow direct review requests after a linked Choice closes, preserving subsequent direct actions during synchronisation.
+- Preserve the ordering of review history in backups, remap Choice references on restore, and retain records with an anonymised author when the original author cannot be restored.
+- Document review-trace retention, privacy exceptions and evidential limitations.
+
+### Fixed
+
+- Avoid submitting the Choice creation action when Enter is pressed in the activity name field.
+- Keep grade-item selector headings aligned with their controls.
+- Scope direct-request synchronisation to the Choice that was closed, so a different linked Choice can be synchronised.
+
 ## v1.2.2 (2026-12-01)
 
 Changes since [v1.2.1](https://github.com/juacas/moodle-mod_listgrades/compare/v1.2.1...v1.2.2).

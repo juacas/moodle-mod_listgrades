@@ -52,7 +52,7 @@ Feature: Review sessions are private to each student
     And I follow "Manage reviews"
     And I should see "Bring your examination paper."
     And ".listgrades-review-instructions strong" "css_element" should exist
-    And "Bring your examination paper." "text" should appear before "Review request history" "text"
+    And "//div[contains(concat(' ', normalize-space(@class), ' '), ' listgrades-review-instructions ')]/following::h2[normalize-space(.)='Review request history']" "xpath_element" should exist
     And I log out
     When I am on the "Grade review" "listgrades activity" page logged in as student1
     Then I should see "Bring your examination paper."
@@ -98,7 +98,8 @@ Feature: Review sessions are private to each student
     And I set the field "Manage reservations with a choice activity" to "1"
     And I set the field "Choice activity for reservations" to "Review appointments"
     And I set the field "Name" to "Final exam"
-    When I press key "13" in the field "Name"
+    And I click on "Name" "field"
+    When I press the enter key
     Then I should see "Rename the linked choice activity to"
     And I press "Yes"
     Then I should see "Final exam"
@@ -112,7 +113,7 @@ Feature: Review sessions are private to each student
     Then I should see "four half-hour review slots"
     And I should see "each limited to three students"
     And I should see "Anonymous results and available spaces"
-    And I press "Create"
+    And I click on "Create" "button" in the "Create a review booking choice" "dialogue"
     Then I should see "Review booking for Grade review"
 
   @javascript
@@ -126,7 +127,7 @@ Feature: Review sessions are private to each student
     And I set the field "Manage reservations with a choice activity" to "1"
     And I press "Create a review booking choice"
     Then I should see "A choice with this title already exists in the course"
-    And I press "Cancel"
+    And I click on "Cancel" "button" in the "Create a review booking choice" "dialogue"
 
   @javascript
   Scenario: Offer to rename the linked choice after changing the activity name
@@ -224,10 +225,12 @@ Feature: Review sessions are private to each student
     And I set the field "Choice activity for reservations" to "Review appointments"
     And I set the field "id_reviewdate_year" to "2020"
     And I press "Save and return to course"
+    And I click on "No" "button" in the "Update review time slots" "dialogue"
     And I am on the "Review appointments" "choice activity" page logged in as student1
     When I choose "Slot 1" from "Review appointments" choice activity
     And I am on the "Grade review" "listgrades activity" page
-    Then I should see "Review requested (Late)"
+    Then I should see "Your review request has been recorded." in the ".listgrades-review-student" "css_element"
+    And I should see "(Late)" in the ".listgrades-review-student" "css_element"
     And I follow "Review appointments"
     And I follow "Remove my choice"
     And I am on the "Grade review" "listgrades activity" page
